@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>就活爆弾処理班</title>
+<style>
+:root{
+--bg:#090f1c;
+--panel:#172337;
+--line:#34445c;
+--green:#b9f45d;
+--red:#ff687b;
+--blue:#6cb9ff;
+--purple:#c084fc;
+}
+*{box-sizing:border-box}
+body{
+margin:0;padding:18px;
+background:var(--bg);
+color:#f1f5f9;
+font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+main{max-width:520px;margin:auto}
+h1{font-size:27px;text-align:center}
+h2{font-size:21px}
+p{line-height:1.7}
+.sub{
+text-align:center;color:#94a3b8;
+font-size:11px;letter-spacing:3px
+}
+.panel{
+background:var(--panel);
+border:1px solid var(--line);
+border-radius:16px;
+padding:18px;margin:14px 0
+}
+button,select,input{
+font:inherit;border-radius:10px;
+}
+button{
+width:100%;padding:15px;
+margin:5px 0;color:white;
+background:#253650;
+border:1px solid var(--line);
+text-align:left;line-height:1.6
+}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45}
+.primary{
+background:var(--green);
+color:#152000;font-weight:bold;
+text-align:center
+}
+select,input{
+width:100%;padding:12px;
+background:#0f192a;color:white;
+border:1px solid var(--line)
+}
+input[type=range]{accent-color:var(--green)}
+label{display:block;margin:14px 0 5px}
+.stats{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+text-align:center;gap:8px
+}
+.stats b{display:block;font-size:23px;margin:6px}
+small{color:#94a3b8}
+.bar{
+height:10px;background:#334155;
+border-radius:10px;overflow:hidden
+}
+.fill{
+height:100%;background:var(--red);
+transition:width .3s
+}
+.boss{
+font-size:85px;text-align:center;
+padding:20px;background:#202e43;
+border-radius:12px
+}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.purple{color:var(--purple)}
+.gold{color:#facc15}
+.line{
+display:flex;justify-content:space-between;
+gap:10px;margin:10px 0
+}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">JOB HUNT SURVIVAL</p>
+<h1>💣 就活爆弾処理班</h1>
+<div id="app"></div>
+<p class="sub">VERSION 0.1 — INTERVIEW RPG</p>
+</main>
+
+<script>
+const app=document.getElementById("app");
+const names=[
+"一次面接","二次面接","最終面接"
+];
+const bosses=[
+"人事担当者","現場責任者","事業部長"
+];
+const faces=["👩🏻‍💼","👨🏻‍💼","👨🏻‍⚖️"];
+
+let player={};
+let stage=0,turn=0;
+let hp=100,score=0,enemy=100;
+let energy=5,stress=0;
+let items=[],bombs=[],history=[];
+let used=[];
+let cleared=[];
+let locked=false;
+let totalScore=0;
+
+const equipment=[
+["📖 企業説明会","企業の評価基準を知る",1],
+["🤝 OB・OG訪問","隠し爆弾のヒントを得る",2],
+["📜 ES添削","回答の一貫性を強化する",1],
+["🎤 模擬面接","緊張を軽減する",2],
+["🔍 企業研究","志望動機を強化する",1],
+["🛌 睡眠・休息","緊張を軽減する",1]
+];
+
+const data=[
+[
+{
+q:"自己紹介をお願いします。",
+a:[
+["経歴と強みを簡潔に伝える",20,0,""],
+["これまでの経験をすべて説明する",5,-10,""],
+["大学名だけを強調する",5,-5,""]
+],
+hint:"第一印象と要点整理を確認しています。"
+},
+{
+q:"学生時代に力を入れたことは？",
+a:[
+["成果の大きさだけを強調する",8,0,""],
+["課題・行動・結果を具体的に伝える",25,0,"主体性"],
+["チームの成果をすべて自分の手柄にする",0,-25,""]
+],
+hint:"成果だけでなく行動の再現性が重要。"
+},
+{
+q:"周囲と意見が対立した経験は？",
+a:[
+["自分の意見を押し通した",0,-20,""],
+["相手の意見をすべて受け入れた",8,0,""],
+["双方の根拠を確認し共通目標を探した",25,0,"協調性"]
+],
+hint:"他者と協働できるかを見ています。"
+},
+{
+q:"あなたの弱みは何ですか？",
+a:[
+["弱みと改善の取り組みを伝える",25,0,"誠実性"],
+["弱みはありません",0,-15,""],
+["弱みを聞かれたが強みを説明する",5,-10,""]
+],
+hint:"自己認識と改善姿勢が重要。"
+}
+],
+[
+{
+q:"あなたの専門性を当社でどう活かしますか？",
+a:[
+["学歴が高いので活躍できます",5,-5,""],
+["業務上の課題と自分の経験を結びつける",25,0,"専門性"],
+["専門用語を使って研究を詳しく説明する",10,-5,""]
+],
+hint:"専門性を業務に転用できるかが重要。"
+},
+{
+q:"未知の課題に直面したらどうしますか？",
+a:[
+["原因を切り分け仮説を検証する",25,0,"問題解決力"],
+["とにかく作業量を増やす",8,0,""],
+["上司の指示があるまで待つ",0,-15,""]
+],
+hint:"自律性と合理的な問題解決を確認。"
+},
+{
+q:"希望とは異なる業務でも大丈夫ですか？",
+a:[
+["どこでも構いません",8,0,""],
+["すぐ希望部署に異動したいです",0,-20,""],
+["業務を理解し目標との接点を説明する",25,0,"配属適性"]
+],
+hint:"配属後のミスマッチを懸念しています。"
+},
+{
+q:"後輩を育成する際に意識することは？",
+a:[
+["習熟度に合わせて支援を調整する",25,0,""],
+["すべて代わりにやってあげる",5,-5,""],
+["失敗しても一切助けない",0,-15,""]
+],
+hint:"チームの成果と育成の両立が重要。"
+}
+],
+[
+{
+q:"なぜ競合他社ではなく当社なのですか？",
+a:[
+["御社固有の強みと自分の目標を結びつける",25,0,"志望度"],
+["知名度が高いからです",8,0,""],
+["他社に落ちたからです",0,-25,""]
+],
+hint:"企業固有の志望理由を確認。"
+},
+{
+q:"勤務地についてどう考えていますか？",
+a:[
+["特に調べていません",5,0,""],
+["生活環境を調べ納得した理由を伝える",25,0,"定着性"],
+["勤務地は妥協しています",0,-20,""]
+],
+hint:"長期的に働けるかを確認。"
+},
+{
+q:"10年後にどんな仕事をしたいですか？",
+a:[
+["できるだけ早く転職したい",0,-20,""],
+["役職と年収だけを説明する",8,0,""],
+["実現したい成果と成長の道筋を伝える",25,0,"将来性"]
+],
+hint:"会社と本人の将来像の接点が重要。"
+},
+{
+q:"最後に伝えたいことはありますか？",
+a:[
+["伝えきれなかった実績を全部説明する",5,-10,""],
+["貢献できることと入社意欲を簡潔に伝える",25,0,""],
+["特にありません",10,0,""]
+],
+hint:"最後の印象と伝える情報の優先順位。"
+}
+]
+];
+
+const bombList=[
+["主体性","協調性","誠実性"],
+["専門性","問題解決力","配属適性"],
+["志望度","定着性","将来性"]
+];
+
+function clamp(n,min,max){
+return Math.max(min,Math.min(max,n));
+}
+function rand(n){
+return Math.floor(Math.random()*n);
+}
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function start(){
+app.innerHTML=`
+<div class="panel">
+<h2>キャラクター作成</h2>
+<label>プレイヤー名</label>
+<input id="name" maxlength="20" value="就活生">
+<label>学歴</label>
+<select id="edu">
+<option value="50">一般大学</option>
+<option value="70">上位私立・国公立</option>
+<option value="85">難関国立・私立</option>
+<option value="90">難関大学 修士</option>
+<option value="95">難関大学 博士</option>
+</select>
+<label>専攻</label>
+<select id="major">
+<option>文系</option>
+<option>理系</option>
+<option>医薬・生命科学</option>
+<option>情報・工学</option>
+</select>
+<label>ガクチカ装備</label>
+<select id="episode">
+<option>研究活動</option>
+<option>部活動・サークル</option>
+<option>アルバイト</option>
+<option>長期インターン</option>
+<option>起業・学生団体</option>
+</select>
+${["ガクチカ","論理力","対話力","可愛げ","清潔感","メンタル"].map((s,i)=>`
+<label>${s} <span id="v${i}">60</span></label>
+<input type="range" id="s${i}" min="20" max="100"
+value="60" oninput="document.getElementById('v${i}').textContent=this.value">
+`).join("")}
+<button class="primary" onclick="createPlayer()">就活を開始する</button>
+</div>`;
+}
+
+function createPlayer(){
+player={
+name:document.getElementById("name").value||"就活生",
+edu:+document.getElementById("edu").value,
+major:document.getElementById("major").value,
+episode:document.getElementById("episode").value,
+stats:Array.from({length:6},(_,i)=>
++document.getElementById("s"+i).value)
+};
+prepare();
+}
+
+function prepare(){
+app.innerHTML=`
+<div class="panel">
+<small>PREPARATION PHASE</small>
+<h2>📚 ${names[stage]}の準備</h2>
+<p>残り行動力：${"⚡".repeat(energy)} (${energy})</p>
+<p>装備：ES・${escapeHTML(player.episode)}</p>
+<p>取得済み：${items.join(" / ")||"なし"}</p>
+</div>
+${equipment.map((e,i)=>`
+<button onclick="buy(${i})"
+${energy<e[2]||used.includes(i)?"disabled":""}>
+<b>${e[0]}　⚡${e[2]}</b><br>
+<small>${e[1]}</small>
+</button>`).join("")}
+<button class="primary" onclick="beginBattle()">
+${names[stage]}に挑む
+</button>`;
+}
+
+function buy(i){
+if(energy<equipment[i][2]||used.includes(i))return;
+energy-=equipment[i][2];
+used.push(i);
+items.push(equipment[i][0]);
+prepare();
+}
+
+function beginBattle(){
+turn=0;hp=100;score=0;
+enemy=100;locked=false;
+bombs=[...bombList[stage]];
+cleared=[];
+history=[];
+stress=clamp(
+35+stage*15+rand(31)
+-player.stats[5]*.45
+-(used.includes(3)?20:0)
+-(used.includes(5)?15:0),
+0,70
+);
+score=Math.round(
+player.stats[3]*.05+
+player.stats[4]*.05+
+player.edu*.04
+);
+battle();
+}
+
+function battle(){
+locked=false;
+if(turn>=data[stage].length||hp<=0){
+result();return;
+}
+const q=data[stage][turn];
+app.innerHTML=`
+<div class="panel">
+<small>STAGE ${stage+1} / 3</small>
+<h2>${names[stage]}</h2>
+<div class="boss">${faces[stage]}</div>
+<h3>BOSS：${bosses[stage]}</h3>
+<div class="line">
+<small>面接官の警戒心</small>
+<b>${enemy}/100</b>
+</div>
+<div class="bar">
+<div class="fill" style="width:${enemy}%"></div>
+</div>
+</div>
+<div class="panel stats">
+<div>💣 爆弾<b>${bombs.length}</b></div>
+<div>❤️ 信用<b>${hp}</b></div>
+<div>💎 評価<b>${score}</b></div>
+</div>
+<div class="panel">
+<p class="purple">☠️ 緊張デバフ：${Math.round(stress)}%</p>
+<small>QUESTION ${turn+1} / ${data[stage].length}</small>
+<h2>${q.q}</h2>
+${used.includes(0)||used.includes(1)?
+`<p class="gold">💡 ${q.hint}</p>`:""}
+</div>
+${q.a.map((a,i)=>`
+<button class="answer" onclick="answer(${i})">${a[0]}</button>
+`).join("")}
+<div id="feedback"></div>`;
+}
+
+function answer(i){
+if(locked)return;
+locked=true;
+document.querySelectorAll(".answer").forEach(
+b=>b.disabled=true);
+const q=data[stage][turn];
+const a=q.a[i];
+let bonus=0;
+if(a[1]>=20){
+bonus+=Math.round(
+(player.stats[0]+player.stats[1]+player.stats[2]-180)/30
+);
+if(used.includes(2))bonus+=2;
+if(used.includes(4)&&stage===2)bonus+=3;
+}
+let gain=Math.max(0,Math.round(
+(a[1]+bonus)*(1-stress/100)
+));
+score+=gain;
+hp=clamp(hp+a[2],0,100);
+enemy=clamp(enemy-gain,0,100);
+let message=`💎 評価 +${gain}`;
+if(a[3]&&bombs.includes(a[3])){
+bombs=bombs.filter(b=>b!==a[3]);
+cleared.push(a[3]);
+message+=`<br>💣 ${a[3]}の爆弾解除！`;
+}
+if(a[2]<0){
+message+=`<br>⚠️ 地雷発動：信用度 ${a[2]}`;
+}
+stress=clamp(stress+(a[2]<0?8:-6),0,70);
+history.push({q:q.q,a:a[0],gain:gain});
+document.getElementById("feedback").innerHTML=`
+<div class="panel">
+<b class="${a[2]<0?"red":"green"}">${message}</b>
+<p>${q.hint}</p>
+</div>
+<button class="primary" onclick="turn++;battle()">
+${turn===data[stage].length-1?"面接終了":"次の質問"}
+</button>`;
+}
+
+function result(){
+const absolute=bombs.length===0&&hp>=60&&score>=55;
+const rivals=Array.from(
+{length:stage+2},
+(_,i)=>({name:"候補者"+String.fromCharCode(65+i),
+point:45+rand(46)})
+);
+const evaluation=Math.round(
+score*.8+hp*.2
+);
+const ranking=[
+...rivals,{name:"あなた",point:evaluation}
+].sort((a,b)=>b.point-a.point);
+const rank=ranking.findIndex(
+r=>r.name==="あなた")+1;
+const slots=stage===2?1:2;
+const pass=absolute&&rank<=slots;
+totalScore+=score;
+app.innerHTML=`
+<div class="panel">
+<h2 class="${pass?"green":"red"}">
+${pass?(stage===2?"🏆 内定獲得！":"🎉 面接通過"):"💥 不採用"}
+</h2>
+<p>評価点：${evaluation}</p>
+<p>信用度：${hp}</p>
+<p>解除済み：${cleared.join("、")||"なし"}</p>
+<p>未解除爆弾：${bombs.join("、")||"なし"}</p>
+<p>${!absolute?"採用基準に届きませんでした。":
+!pass?"採用基準は満たしましたが、相対評価で敗れました。":
+"採用基準と相対評価を突破しました。"}</p>
+</div>
+<div class="panel">
+<h2>候補者ランキング</h2>
+<p>通過枠：${slots}名</p>
+${ranking.map((r,i)=>`
+<div class="line ${r.name==="あなた"?"green":""}">
+<span>${i+1}位 ${r.name}</span>
+<b>${r.point} pt</b>
+</div>
+<div class="bar">
+<div class="fill" style="background:${r.name==="あなた"?"#b9f45d":"#64748b"};width:${clamp(r.point,0,100)}%"></div>
+</div>`).join("")}
+</div>
+<div class="panel">
+<h2>面接の振り返り</h2>
+${history.map(h=>`
+<p><b>${h.q}</b><br>
+${h.a}<br>
+<small>獲得評価：${h.gain}</small></p>
+`).join("")}
+</div>
+${pass&&stage<2?
+`<button class="primary" onclick="nextStage()">次の面接へ進む</button>`:
+`<button class="primary" onclick="location.reload()">新しい就活を始める</button>`}
+<p><small>本ゲームの評価基準・競合候補者は架空の設定です。実際の採用結果を予測するものではありません。</small></p>`;
+}
+
+function nextStage(){
+stage++;
+energy=5;
+used=[];
+items=[];
+prepare();
+}
+
+start();
+</script>
+</body>
+</html>
