@@ -1,39 +1,908 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>就活爆弾処理班 Ver.0.5</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0c1422;color:#f1f5f9;font:16px system-ui;color-scheme:dark}main{max-width:600px;margin:auto;padding:16px}button,select,input:not([type=checkbox]){width:100%;font:inherit;color:#f1f5f9;background:#263750;border:1px solid #52647b;border-radius:9px;padding:12px;margin:5px 0}button{text-align:left;cursor:pointer}button:disabled{opacity:.45}button.primary{background:#345c32;color:#eaffd5;text-align:center;font-weight:bold}label{display:block;margin-top:10px}small{color:#b4c0d0}.panel{background:#1b293d;border-radius:10px;padding:12px;margin:9px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.green{color:#b9f45d}.red{color:#ff8191}.gold{color:#facc15}.center{text-align:center}.glow{border:2px solid #caff75;background:#394c25;animation:pulse .7s infinite alternate}@keyframes pulse{to{box-shadow:0 0 16px #b9f45d}}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.shake{animation:shake .12s 5}input[type=range]{accent-color:#b9f45d}option{color:#fff;background:#263750}svg{display:block;width:100%;max-height:150px;border-radius:10px}h2,h3,p{margin:10px 0}</style></head><body><main id="game"></main><script>
-const $=id=>document.getElementById(id),root=$('game'),rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=rand(0,i);[a[i],a[j]]=[a[j],a[i]]}return a},esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const edu=['東京一科','旧帝大','早慶','筑波横国神戸','金岡千広','MARCH','関関同立','その他国公立','その他私立'],axes=['専門性','年収','勤務地','成長','社会貢献','安定性','休日','裁量権'],stats=['ガクチカ','論理力','対話力','可愛げ','清潔感','メンタル'],stages=['一次面接','二次面接','最終面接'],types=['論理型','人情型','成果型','組織型','慎重型','熱意型'];
-const industries='戦略コンサル,総合コンサル,ITコンサル,シンクタンク,総合商社,専門商社,外資系投資銀行,銀行,証券,保険,資産運用,製薬,医療機器・診断薬,化学・素材,食品,化粧品,自動車,半導体,電機・精密,重工業,外資IT,SIer,Web・ゲーム,通信,総合デベロッパー,広告,テレビ・出版,航空,鉄道,海運,電力・ガス,人材,公務員,小売'.split(',');
-const actions=[[['提出済みESの復習',1,'es'],['自己分析',1,'self'],['企業研究',1,'company'],['OB・OG訪問',2,'ob'],['模擬面接',2,'mock'],['休息',1,'rest']],[['専門知識の復習',2,'skill'],['競合他社分析',1,'company'],['OB・OG訪問',2,'ob'],['前回面接の振り返り',1,'self'],['模擬面接',2,'mock'],['休息',1,'rest']],[['中期経営計画の分析',2,'company'],['経営理念の研究',1,'self'],['社員訪問',2,'ob'],['キャリアプラン整理',1,'skill'],['最終面接の練習',2,'mock'],['休息',1,'rest']]];
-// 回答は [文章, 基礎点, 好む面接官, 地雷の種類]
-const Q=[[
-['学生時代に力を入れたことは？','es',0,[['目標から逆算し、毎週の進捗を管理しました。',22,2],['作業手順を見直し、成果のばらつきを減らしました。',22,0],['後輩の習熟度に合わせて指導方法を変えました。',21,1],['難しい作業は全て引き受け、チームを支えました。',20,2,'solo'],['失敗を重ねながらも最後まで挑戦しました。',20,5]]],
-['チーム内で意見が対立したら？','ob',2,[['双方の根拠を比較し、小規模な検証を提案します。',22,0],['相手の背景を聞き、妥協点を探ります。',21,1],['期限を考慮し、責任者に判断を仰ぎます。',20,4],['自分が責任を負い、最善の方法を貫きます。',20,2,'solo'],['役割を再調整し、双方の強みを活かします。',22,3]]],
-['企業選びの軸を教えてください。','self',1,[]],
-['あなたの弱みは何ですか？','self',3,[['慎重になりすぎるため、判断期限を設けています。',21,0],['抱え込みがちなので、早めに相談しています。',21,3],['緊張しやすいため、事前練習を重ねています。',20,1],['責任感が強く、他人に任せず完遂してしまいます。',19,2,'solo'],['集中しすぎるため、優先順位を整理しています。',21,4]]],
-['当社を志望した理由は？','company',2,[['既存事業と自分の経験に接点があると感じました。',22,0],['社員との対話を通じ、働き方に共感しました。',21,1],['若手から成果を出せる環境に魅力を感じました。',21,2],['御社の事業に縛られず、自分の夢を実現したいです。',20,5,'mis'],['長期的に専門性を高められる環境だと感じました。',21,4]]]],[
-['計画通りに仕事が進まない場合は？','skill',1,[['原因を切り分け、検証の優先順位を決めます。',22,0],['関係者と現状を共有し、代替案を相談します。',21,3],['期限から逆算し、達成目標を再設定します。',21,2],['自力で解決できるまで報告を控えます。',19,4,'solo'],['小規模な試行を増やして改善策を探ります。',20,5]]],
-['希望外の部署への配属は？','ob',3,[['業務を理解し、自分の経験との接点を探します。',21,0],['まず成果を出し、その後のキャリアを相談します。',21,2],['新たな専門性を獲得する機会と捉えます。',20,1],['希望部署に移るための実績を積みます。',19,5,'mis'],['配属先の業務内容を伺って判断したいです。',20,4]]],
-['入社後どのように貢献できますか？','skill',0,[['課題の原因を分析し、業務改善に貢献します。',21,0],['計画管理の経験を、納期短縮に活かします。',22,2],['知識共有の仕組みを整え、チーム力を高めます。',21,3],['専門性を活かせる業務だけに集中したいです。',20,4,'mis'],['新しい知識を吸収し、担当業務の幅を広げます。',20,1]]],
-['上司と意見が異なる場合は？','ob',2,[['判断の根拠を確認し、自分の案と比較します。',22,0],['相手の意図を理解し、代替案を提案します。',21,1],['期限を考慮し、最終判断は上司に委ねます。',20,4],['成果に責任を持つため、自分の方法を貫きます。',20,2,'solo'],['双方の案を小規模に試すことを提案します。',21,3]]],
-['競合他社ではなく当社を選ぶ理由は？','company',1,[['事業の方向性と自分の専門性に接点があります。',22,0],['社員の方々の仕事への姿勢に共感しました。',21,1],['顧客への価値提供の方法に魅力を感じました。',22,2],['業界内で最も有名な企業だからです。',18,4,'mis'],['事業の将来性と新しい挑戦に魅力を感じました。',21,5]]]],[
-['当社で実現したいことは？','company',1,[['既存製品を改善し、顧客の負担を減らしたいです。',22,0],['現場のニーズを理解し、新規事業につなげたいです。',21,2],['将来は技術と事業をつなぐ役割を担いたいです。',21,5],['現在の事業にとらわれず、自分の夢を実現したいです。',20,5,'mis'],['担当業務で成果を出し、事業理解を深めたいです。',20,4]]],
-['10年後のキャリアを教えてください。','skill',0,[['専門性を深め、プロジェクトを主導したいです。',22,0],['複数部署を経験し、事業全体を理解したいです。',21,2],['後輩を育成し、組織の成果を高めたいです。',21,3],['市場価値を高め、より待遇の良い企業へ移りたいです。',19,2,'mis'],['事業環境に応じて柔軟に成長したいです。',20,4]]],
-['入社先を決める最優先事項は？','self',1,[]],
-['事業が大きく変化したらどうしますか？','company',2,[['新事業に必要な知識を学び、経験との接点を探します。',22,0],['顧客の変化を把握し、改善を提案します。',21,2],['周囲と情報を共有し、新しい体制に適応します。',21,3],['自分の専門分野がなくなるなら転職を考えます。',20,4,'mis'],['まず新しい事業の目的を理解します。',20,1]]],
-['最後に伝えたいことはありますか？','ob',3,[['これまでの経験を活かし、事業に貢献したいです。',22,0],['本日の対話で働くイメージが明確になりました。',21,1],['入社までに必要な知識を身につけたいです。',20,4],['まだ伝えられていない実績を全て説明させてください。',19,2,'long'],['御社で挑戦したい気持ちが一層強まりました。',21,5]]]]];
-let p={},stage=0,rates=[],level=3,prep=[],boss=0,q=0,logs=[],strikes=0,ext=2,penalty=0,deadline=0,timer=null,active=false,face=0,choices=[],points=[],avg=0,stress=0,sound=false,ctx=null,music=null,beat=0,warning=false,firstAxis='';
-const opt=(a,d)=>a.map(x=>`<option ${x===d?'selected':''}>${x}</option>`).join('');function show(s){root.innerHTML='<small>JOB HUNT SURVIVAL / VERSION 0.5</small>'+s;window.scrollTo(0,0)}
-function tone(f,d=.12,v=.025,delay=0){if(!sound||!ctx)return;try{let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d)}catch(e){}}
-function audio(){sound=!sound;if(sound){try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();tone(440)}catch(e){sound=false}}if($('audio'))$('audio').textContent=sound?'BGM ON':'BGM OFF'}function stopMusic(){clearInterval(music);music=null}function playMusic(){stopMusic();beat=0;let notes=[220,261.63,329.63,293.66,220,196,246.94,329.63,174.61,220,261.63,349.23,196,246.94,293.66,392];music=setInterval(()=>{let n=notes[beat%notes.length];tone(n*(stage===2?1.12:1),.11,.018);if(beat%2===0)tone(n/2,.18,.012);beat++},[190,165,135][stage])}
-function portrait(){let a=face===3,s=face===1,d=face===2;return `<svg viewBox="0 0 280 205" style="background:${['#26364b','#294039','#413b32','#50252d'][face]}"><path d="M25 20H255V160H25Z M140 20V160 M25 90H255" fill="none" stroke="#fff" opacity=".09"/><path d="M50 205V155Q50 125 115 117H165Q230 125 230 155V205Z" fill="#151b29"/><path d="M115 117L140 190L165 117Z" fill="#e7e9ed"/><path d="M135 132H145L151 178L140 190L129 178Z" fill="${['#963f50','#345e90','#73532d'][stage]}"/><path d="M115 117L94 142L109 150L101 163L140 190 M165 117L186 142L171 150L179 163L140 190" fill="#283344" stroke="#3b4655"/><rect x="124" y="98" width="32" height="26" fill="#c79e83"/><ellipse cx="98" cy="78" rx="8" ry="13" fill="#d5a88b"/><ellipse cx="182" cy="78" rx="8" ry="13" fill="#d5a88b"/><path d="M99 47Q101 20 140 20Q179 20 181 47V85Q176 114 140 119Q104 114 99 85Z" fill="${a?'#e29b87':'#e2b99c'}"/><path d="M98 70Q82 20 117 13Q156 -2 179 23Q191 36 182 71L173 43Q143 50 120 32L106 47Z" fill="${['#282c34','#353039','#777d87'][stage]}"/><path d="${a?'M108 59L130 67 M150 67L172 59':d?'M108 58L130 61 M150 59L172 53':'M108 59L130 58 M150 58L172 59'}" stroke="#3c302b" stroke-width="4" stroke-linecap="round" fill="none"/>${s?'<path d="M111 75Q119 63 127 75 M153 75Q161 63 169 75" stroke="#39302d" stroke-width="3" fill="none"/><path d="M123 95Q140 121 157 95Z" fill="#773f37"/><path d="M125 96H155L151 101H129Z" fill="white"/>':`<ellipse cx="119" cy="74" rx="5" ry="${a?3:5}" fill="#28292c"/><ellipse cx="161" cy="74" rx="5" ry="${a?3:5}" fill="#28292c"/><path d="${a?'M124 102Q140 84 156 102Z':d?'M127 99L153 95':'M127 98H153'}" stroke="#874e43" stroke-width="3" fill="${a?'#874e43':'none'}"/>`}<path d="M137 75L133 88L143 89" stroke="#b78b73" stroke-width="2" fill="none"/>${stage!==1?'<path d="M104 65H134V83H104Z M146 65H176V83H146Z M134 72H146" stroke="#343943" stroke-width="2.5" fill="none"/>':''}<rect y="178" width="280" height="27" fill="#654c3c"/><rect y="178" width="280" height="4" fill="#92745b"/><path d="M110 184H166L180 199H97Z" fill="#d9dce1"/></svg>`}
-function allocate(){let popular=['戦略コンサル','総合コンサル','総合商社','外資系投資銀行','総合デベロッパー','外資IT'].includes(p.industry),min=level>=5||popular?10:level>=3?20:30,target=level>=5||popular?15:level>=3?30:40,pool=[];for(let a=min;a<=90;a+=5)for(let b=min;b<=90;b+=5){let c=150-a-b;if(c>=min&&c<=90)pool.push([a,b,c])}pool.sort((a,b)=>Math.abs(Math.min(...a)-target)-Math.abs(Math.min(...b)-target));return pool[rand(0,Math.max(0,Math.floor(pool.length*.35)-1))]}
-function esFail(s){return s.every(v=>v===100)||s.some(v=>v===0)||s.reduce((a,b)=>a+b,0)<=360}
-function setup(){clearInterval(timer);stopMusic();active=false;show(`<h2 class="center green">就活爆弾処理班</h2><label>プレイヤー名</label><input id="name" value="${esc(p.name||'就活生')}"><label>大学群</label><select id="edu">${opt(edu,p.edu||'旧帝大')}</select><label>学位</label><select id="degree">${opt(['学士','修士','博士'],p.degree||'博士')}</select><label>専攻</label><select id="major">${opt(['人文科学','社会科学','理学','工学','情報科学','薬学・生命科学','農学','その他'],p.major||'薬学・生命科学')}</select><label>ガクチカ</label><select id="activity">${opt(['研究活動','部活動','サークル','アルバイト','長期インターン','起業','留学','ボランティア'],p.activity||'研究活動')}</select><div class="panel"><b>基本ステータス</b>${stats.map((s,i)=>`<label class="row">${s}<strong id="v${i}">${p.stats?.[i]??70}</strong></label><input type="range" id="s${i}" min="0" max="100" value="${p.stats?.[i]??70}">`).join('')}</div><label>志望業界</label><select id="industry">${opt(industries,p.industry||'医療機器・診断薬')}</select><label>企業名</label><input id="company" value="${esc(p.company||'PHC')}"><label>平均年収（万円）</label><input id="salary" type="number" min="1" value="${p.salary||700}"><label>就活軸（最大3つ）</label><div class="grid">${axes.map((a,i)=>`<label><input type="checkbox" name="axis" value="${a}" ${(p.axis?p.axis.includes(a):i<3)?'checked':''}> ${a}</label>`).join('')}</div><button id="audio">${sound?'BGM ON':'BGM OFF'}</button><button id="entry" class="primary">エントリーする</button>`);stats.forEach((s,i)=>$('s'+i).oninput=()=>$('v'+i).textContent=$('s'+i).value);$('audio').onclick=audio;root.querySelectorAll('[name=axis]').forEach(x=>x.onchange=()=>{if(root.querySelectorAll('[name=axis]:checked').length>3)x.checked=false});$('entry').onclick=()=>{let a=[...root.querySelectorAll('[name=axis]:checked')].map(x=>x.value),s=Number($('salary').value);if(!a.length||!Number.isFinite(s)||s<=0){alert('年収と就活軸を入力してください');return}p={name:$('name').value,edu:$('edu').value,degree:$('degree').value,major:$('major').value,activity:$('activity').value,industry:$('industry').value,company:$('company').value||$('industry').value,salary:s,axis:a,stats:stats.map((_,i)=>+$('s'+i).value)};if(esFail(p.stats)){show(`<h2 class="red center">ES選考 不合格</h2><div class="panel"><p>件名：選考結果のお知らせ</p><p>${esc(p.name)} 様</p><p>この度は弊社にご応募いただき、誠にありがとうございました。</p><p>慎重に選考を行いました結果、今回はご期待に沿えない結果となりました。</p><p>今後のご活躍をお祈り申し上げます。</p><p>${esc(p.company)} 採用担当</p></div><button id="retry" class="primary">基本情報を見直す</button>`);$('retry').onclick=setup;[392,311,196].forEach((f,i)=>tone(f,.3,.04,i*.24));return}level=s>=1500?6:s>=1000?5:s>=800?4:s>=600?3:s>=400?2:1;rates=allocate();stage=0;prep=[];firstAxis='';prepare()}}
-function energy(){return [5,4,3][stage]-prep.reduce((s,i)=>s+actions[stage][i][1],0)}function effects(){return prep.map(i=>actions[stage][i][2])}function prepare(){stopMusic();show(`<h2>${esc(p.company)}</h2><small>${esc(p.name)} ／ ${p.edu} ／ ${p.degree}</small><p class="gold">${'★'.repeat(level)}${'☆'.repeat(6-level)}</p><div class="row">${rates.map((r,i)=>`<div class="panel center" style="flex:1;${stage===i?'border:1px solid #b9f45d':''}"><small>${stages[i]}</small><h3>${r}%</h3></div>`).join('')}</div><small>通過率合計150% ／ 想定内定率 ${(rates.reduce((a,b)=>a*b,1)/10000).toFixed(1)}%</small><h3>${stages[stage]}・準備</h3><p class="gold">行動力 ${energy()} ${'⚡'.repeat(energy())}</p>${actions[stage].map((a,i)=>`<button data-prep="${i}" ${prep.includes(i)||energy()<a[1]?'disabled':''}>${prep.includes(i)?'✓ ':''}${a[0]}　⚡${a[1]}</button>`).join('')}<button id="begin" class="primary">面接に挑む</button>`);root.querySelectorAll('[data-prep]').forEach(b=>b.onclick=()=>{prep.push(+b.dataset.prep);prepare()});$('begin').onclick=begin}
-function begin(){boss=rand(0,5);q=0;logs=[];strikes=0;ext=2;face=0;stress=clamp(35+stage*10+rand(0,20)-p.stats[5]*.3-(effects().includes('mock')?20:0)-(effects().includes('rest')?12:0),0,100);playMusic();next()}
-function axisChoices(){let texts=['培った専門性を活かせる仕事です。','成果に見合う報酬が得られることです。','希望する地域で長く働けることです。','新しい挑戦ができる環境です。','社会課題の解決に貢献できることです。','長期的に安定して働けることです。','仕事と生活を両立できることです。','若手から裁量を持って働けることです。'];let chosen=shuffle(p.axis);return shuffle([...chosen,...shuffle(axes.filter(x=>!chosen.includes(x))).slice(0,5-chosen.length)].map(a=>[texts[axes.indexOf(a)],21,axes.indexOf(a)%6,'axis:'+a]))}
-function evaluate(a,item){let v=a[1]+rand(-5,5)+(a[2]===boss?7:0)-Math.round(stress/12)+Math.round((p.stats[item[2]]-70)/10)+Math.round((p.stats[4]-70)/20);if(a[3]==='solo')v-=boss===3?35:23;if(a[3]==='mis')v-=35;if(a[3]==='long')v-=boss===0?30:14;if(a[3]?.startsWith('axis:')){let axis=a[3].slice(5);if(!p.axis.includes(axis))v-=18;if(stage===2&&firstAxis&&axis!==firstAxis)v-=4}return v}
-function next(){clearInterval(timer);if(q>=Q[stage].length||strikes>=3){result();return}let item=Q[stage][q];choices=item[3].length?shuffle(item[3]):axisChoices();points=choices.map(a=>evaluate(a,item));avg=points.reduce((s,v)=>s+v,0)/points.length;let hint=effects().includes(item[1])&&Math.random()<.2?points.indexOf(Math.max(...points)):-1;penalty=0;warning=false;let reaction=['よろしくお願いします。','なるほど、興味深いですね。','もう少し具体的に伺いたいですね。','当社の考え方とは少し異なりますね。'][face];show(`<div class="row"><small>${stages[stage]}　${q+1}/5</small><small id="extlabel">延長 残り${ext}回</small></div><div class="${face===3?'shake':''}">${portrait()}</div><div class="center"><b>${['人事担当者','現場責任者','事業部役員'][stage]}</b><p>「${reaction}」</p></div><div class="row"><strong id="clock" class="green" style="font-size:30px">20.0</strong><small>解答時間</small></div><div style="height:7px;background:#34445c;border-radius:9px;overflow:hidden"><div id="bar" style="height:100%;background:#b9f45d;width:100%"></div></div><div class="panel"><b>${item[0]}</b></div>${choices.map((a,i)=>`<button data-answer="${i}" class="${i===hint?'glow':''}">${i+1}. ${a[0]}</button>`).join('')}<button id="extend" ${ext===0?'disabled':''}>少し考える時間をいただけますか？<br><small>＋10秒 ／ −5pt</small></button><button id="audio">${sound?'BGM ON':'BGM OFF'}</button>`);root.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>respond(+b.dataset.answer));$('audio').onclick=audio;$('extend').onclick=()=>{if(!active||ext<=0)return;if(Date.now()>=deadline){respond(-1);return}ext--;penalty+=5;deadline+=10000;warning=false;$('extlabel').textContent='延長 残り'+ext+'回';$('extend').disabled=ext===0;tick()};deadline=Date.now()+20000;active=true;timer=setInterval(tick,100)}
-function tick(){if(!active)return;let t=Math.max(0,(deadline-Date.now())/1000);$('clock').textContent=t.toFixed(1);$('clock').className=t<=5?'red':'green';$('bar').style.width=Math.min(100,t/20*100)+'%';$('bar').style.background=t<=5?'#ff8191':'#b9f45d';if(t<=5&&!warning){warning=true;tone(880,.1);tone(880,.1,.035,.15)}if(t<=0)respond(-1)}
-function respond(i){if(!active)return;if(Date.now()>=deadline)i=-1;active=false;clearInterval(timer);let pt=i<0?0:points[i]-penalty,bad=i<0||pt<=avg;if(bad)strikes++;if(i>=0&&stage===0&&choices[i][3]?.startsWith('axis:'))firstAxis=choices[i][3].slice(5);face=bad?(strikes>=2?3:2):1;stress=clamp(stress+(bad?7:-5),0,100);logs.push({question:Q[stage][q][0],answer:i<0?'時間切れ':choices[i][0],pt,avg,bad,penalty,all:choices.map((a,j)=>[a[0],points[j]])});if(bad){tone(110,.3,.06);tone(65,.25,.04,.1)}else{tone(523,.12);tone(659,.12,.035,.12);tone(784,.15,.035,.24)}q++;if(strikes>=3||q>=5){stopMusic();show(`<div class="center ${strikes>=3?'shake':''}">${portrait()}${strikes>=3?'<h2 class="red">面接強制終了</h2>':''}<p>「${strikes>=3?'本日の面接は以上となります。':'本日はありがとうございました。'}」</p></div><button id="finish" class="primary">選考結果を見る</button>`);$('finish').onclick=result}else next()}
-function result(){clearInterval(timer);stopMusic();active=false;let score=logs.reduce((s,l)=>s+l.pt,0),rivals=Array.from({length:19},()=>rand(48+level*5,103+level*4)),slots=Math.round(rates[stage]/5),higher=rivals.filter(x=>x>score).length,tied=rivals.filter(x=>x===score).length,prob=[100,80,80,50,50,10,10,10,10][edu.indexOf(p.edu)],boundary=higher<slots&&higher+tied>=slots,tieWin=boundary&&rand(1,100)<=prob,rank=1+higher+(tieWin?0:tied),pass=strikes<3&&score>=55&&rank<=slots,title=pass?(stage===2?'内定獲得！':'面接通過！'):'不採用';if(pass)[523,659,784,1047].forEach((f,i)=>tone(f,.22,.04,i*.18));else [392,311,196].forEach((f,i)=>tone(f,.3,.04,i*.24));show(`<h2 class="${pass?'green':'red'} center">${title}</h2><div class="panel"><div class="row"><span>評価点</span><strong>${score} pt</strong></div><div class="row"><span>順位</span><strong>${rank}/20</strong></div><div class="row"><span>通過枠</span><strong>${slots}人</strong></div><div class="row"><span>ストライク</span><strong>${strikes}/3</strong></div>${boundary?`<p class="gold">同点判定：${p.edu}（優先確率${prob}%）${tieWin?'成功':'失敗'}</p>`:''}<p>${strikes>=3?'低評価3回により強制終了。':pass?'選考基準を突破しました。':score<55?'回答評価が不足しました。':'相対評価で通過枠に届きませんでした。'}</p></div><h3>面接の振り返り</h3><small>面接官タイプ：${types[boss]}</small>${logs.map(l=>`<div class="panel"><small>${l.question}</small><p>${l.answer}</p><div class="row"><span class="${l.bad?'red':'green'}">${l.bad?'平均以下':'平均超過'}</span><strong>${l.pt}pt</strong></div><small>選択肢平均 ${l.avg.toFixed(1)}pt${l.penalty?' ／ 延長 −'+l.penalty+'pt':''}</small><details><summary>全選択肢の評価</summary>${l.all.map(a=>`<p>${a[0]}<br><b>${a[1]}pt</b></p>`).join('')}</details></div>`).join('')}<button id="continue" class="primary">${pass&&stage<2?'次の面接へ':'もう一度遊ぶ'}</button>`);$('continue').onclick=()=>{if(pass&&stage<2){stage++;prep=[];prepare()}else setup()}}setup();</script></body></html>
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>就活爆弾処理班 Ver.0.6</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#172337;--line:#34445e;--gold:#ffda77;--green:#79e8b0;--red:#ff8294;--muted:#aabbd2}
+body{margin:0;background:var(--bg);color:#f1f5ff;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;line-height:1.65}
+button,input,select{font:inherit;color:#f1f5ff}
+button{cursor:pointer;touch-action:manipulation}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:#111c2e}
+header strong{font-size:15px;color:var(--gold)}
+main{max-width:720px;margin:auto;padding:16px 16px 50px}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:28px;line-height:1.3}
+h2{font-size:22px}
+h3{font-size:16px}
+small,.muted{color:var(--muted)}
+.gold{color:var(--gold)}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin:12px 0}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
+input:not([type=range]){width:100%;padding:12px;background:#101a2b;border:1px solid #42536d;border-radius:9px;outline:none}
+input[type=range]{width:100%;accent-color:#8ce5b5}
+button{border:1px solid #455976;background:#263750;border-radius:10px;padding:12px 14px;text-align:left}
+button:active{transform:scale(.985)}
+button:disabled{opacity:.38;cursor:default}
+.primary{background:#245844;border-color:#63d49d;font-weight:bold;text-align:center}
+.danger{background:#442635;border-color:#a65b6d}
+.full{width:100%;margin-top:9px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.center{text-align:center}
+.pill{font-size:12px;border:1px solid #42536d;padding:4px 9px;border-radius:30px;color:var(--muted)}
+.choice{display:block;width:100%;margin:9px 0;min-height:56px;line-height:1.5}
+.selected{border-color:var(--green);background:#234b40}
+.glow{animation:glow 1.3s infinite}
+@keyframes glow{50%{box-shadow:0 0 15px #74e6b899;border-color:#9affd1}}
+.progress{height:8px;background:#29374c;border-radius:8px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--green);transition:width .2s}
+.timer{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums}
+.timer.red{animation:pulse .5s infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+.face{width:135px;height:145px;display:block;margin:8px auto}
+.speech{background:#202e45;border:1px solid #465975;border-radius:13px;padding:15px;font-weight:bold}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.dropdown{position:relative}
+.dropdown>button{width:100%;display:flex;justify-content:space-between}
+.options{max-height:240px;overflow:auto;background:#172337;border:1px solid #62738e;border-radius:10px;margin-top:4px;padding:4px}
+.options button{width:100%;border:0;background:transparent;padding:11px;color:#fff}
+.options button:hover{background:#344963}
+.overlay{position:fixed;inset:0;background:#050913dd;display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+.overlay .panel{width:100%;max-width:420px}
+.ending{position:relative;overflow:hidden;min-height:420px;padding:32px 18px;text-align:center;border-radius:18px}
+.victory{background:radial-gradient(ellipse at 50% 25%,#80612b,#213c35 45%,#101b2b 80%);border:1px solid #dcb76a}
+.defeat{background:linear-gradient(#202737,#080c15);border:1px solid #424b5c}
+.withdraw{background:linear-gradient(#213d50,#101b2b)}
+.ending h1{position:relative;font-size:38px;z-index:2}
+.ending>*:not(.particle):not(.rain){position:relative;z-index:2}
+.trophy{font-size:85px;filter:drop-shadow(0 0 22px #ffd56c);animation:arrive 1s both}
+@keyframes arrive{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.victory h1{color:#ffe19a;text-shadow:0 0 25px #ffce65;animation:arrive 1.2s both}
+.particle{position:absolute;top:-30px;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translateY(650px) rotate(720deg)}}
+.rain{position:absolute;width:1px;height:35px;background:#8da6c755;animation:rain linear infinite;pointer-events:none}
+@keyframes rain{from{transform:translate(20px,-80px)}to{transform:translate(-50px,650px)}}
+.fade{animation:fade 2s both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.gacha{font-size:36px;font-weight:900;color:var(--gold);min-height:90px;display:grid;place-items:center}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;color:#dce8fa}
+.score{font-size:34px;font-weight:900}
+.statline{display:flex;justify-content:space-between;align-items:center}
+footer{font-size:11px;color:#91a3bd;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+<strong>就活爆弾処理班 <small>Ver.0.6</small></strong>
+<button id="audioButton" onclick="toggleAudio()" style="padding:6px 10px;font-size:12px">BGM OFF</button>
+</header>
+<main id="app"></main>
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const app=$("app");
+const rand=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rand(a.length)];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const stages=["一次面接","二次面接","最終面接"];
+const statNames=["ガクチカ","論理力","対話力","可愛げ","清潔感","メンタル"];
+const universities=["東京一科","旧帝大","早慶","筑波・横国・神戸","金岡千広","MARCH","関関同立","その他国公立","その他私立"];
+const majors=["文学・人文学","法学","経済学","経営学","商学","社会学","国際関係学","外国語学","教育学","心理学","政策科学","理学","工学","情報科学","農学","薬学","生命科学","医学","歯学","獣医学","看護・保健学","その他"];
+const activities=["研究活動","部活動","サークル","アルバイト","長期インターン","起業","留学","ボランティア"];
+const industries=["戦略コンサル","総合コンサル","ITコンサル","シンクタンク","総合商社","専門商社","外資系投資銀行","銀行","証券","保険","資産運用","製薬","医療機器・診断薬","化学・素材","食品","化粧品","自動車","半導体","電機・精密","重工業","外資IT","SIer","Web・ゲーム","通信","総合デベロッパー","広告","テレビ・出版","航空","鉄道","海運","電力・ガス","人材","公務員","小売"];
+const axes=["専門性","年収","勤務地","成長","社会貢献","安定性","休日","裁量権"];
+const personalities=["論理","人情","成果","組織","慎重","熱意"];
+const locations=[
+["北海道","広大な大地で、新たなキャリアを。"],
+["青森県","りんごと雪のある暮らし。"],
+["岩手県","雄大な自然が待っています。"],
+["宮城県","杜の都で社会人デビュー。"],
+["秋田県","おいしいお米と豊かな自然。"],
+["山形県","温泉と果物を楽しむ生活へ。"],
+["福島県","豊かな自然の中で新たな挑戦。"],
+["茨城県","研究とものづくりの可能性が広がる土地。"],
+["栃木県","休日は餃子と日光へ。"],
+["群馬県","温泉で仕事の疲れを癒しましょう。"],
+["埼玉県","都心へのアクセスも魅力です。"],
+["千葉県","休日は夢の国へ行けるかも。"],
+["東京都","次の強敵は家賃です。"],
+["神奈川県","都会と海を楽しむ生活へ。"],
+["新潟県","お米と雪国の暮らし。"],
+["富山県","立山連峰を眺める日々。"],
+["石川県","歴史と美食のある生活。"],
+["福井県","恐竜王国で社会人デビュー。"],
+["山梨県","富士山が新生活を見守ります。"],
+["長野県","休日は山と高原へ。"],
+["岐阜県","自然と歴史を満喫しましょう。"],
+["静岡県","お茶と富士山が待っています。"],
+["愛知県","ものづくりの街で新たな挑戦。"],
+["三重県","休日は伊勢志摩へ。"],
+["滋賀県","琵琶湖のほとりで新生活。"],
+["京都府","歴史ある街でキャリアを築こう。"],
+["大阪府","仕事も笑いも全力で。"],
+["兵庫県","海と山のある暮らし。"],
+["奈良県","鹿があなたを歓迎しています。"],
+["和歌山県","海とみかんと温泉の日々。"],
+["鳥取県","砂丘から始まる社会人生活。"],
+["島根県","新しいご縁に期待しましょう。"],
+["岡山県","晴れの国で新生活。"],
+["広島県","休日はお好み焼きと瀬戸内海。"],
+["山口県","本州の西端から新たな世界へ。"],
+["徳島県","阿波踊りの街で新たな一歩。"],
+["香川県","うどん巡りが始まります。"],
+["愛媛県","みかんと温泉のある暮らし。"],
+["高知県","カツオと雄大な自然が待っています。"],
+["福岡県","グルメも都会生活も楽しめます。"],
+["佐賀県","落ち着いた環境で新生活。"],
+["長崎県","異国情緒あふれる街へ。"],
+["熊本県","雄大な阿蘇が待っています。"],
+["大分県","休日は温泉三昧。"],
+["宮崎県","南国気分で社会人生活。"],
+["鹿児島県","桜島を眺める日々が始まります。"],
+["沖縄県","美しい海が日常になります。"],
+["海外","パスポートと語学力の準備を。世界があなたを待っています。"]
+];
+
+let profile={
+ name:"",gender:"回答しない",university:"旧帝大",degree:"修士",
+ major:"経済学",activity:"研究活動",industry:"製薬",company:"",
+ salary:700,stats:[70,70,70,70,70,70],axes:[],
+ applications:10,ongoing:3,offers:0,firstIndustry:"製薬"
+};
+
+let game=null,timer=null,gachaTimer=null;
+let audio=null,musicTimer=null,musicStep=0,musicMode="menu",soundOn=false;
+
+function tone(freq,duration=.15,volume=.045,type="square",delay=0){
+ if(!soundOn||!audio)return;
+ const o=audio.createOscillator(),g=audio.createGain();
+ const t=audio.currentTime+delay;
+ o.type=type;o.frequency.value=freq;
+ g.gain.setValueAtTime(.001,t);
+ g.gain.linearRampToValueAtTime(volume,t+.015);
+ g.gain.exponentialRampToValueAtTime(.001,t+duration);
+ o.connect(g);g.connect(audio.destination);
+ o.start(t);o.stop(t+duration+.02);
+}
+const hz=n=>440*Math.pow(2,(n-69)/12);
+function note(n,d,v,type,delay=0){tone(hz(n),d,v,type,delay)}
+function toggleAudio(){
+ soundOn=!soundOn;
+ if(soundOn){
+  try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){soundOn=false}
+ }
+ $("audioButton").textContent="BGM "+(soundOn?"ON":"OFF");
+ setMusic(musicMode);
+}
+const tracks={
+ menu:{speed:230,notes:[60,64,67,72,67,64,62,67,71,74,71,67,64,67,72,76],bass:[48,48,43,43]},
+ prep:{speed:250,notes:[60,67,64,67,62,69,65,69,64,71,67,71,65,72,69,72],bass:[48,50,52,53]},
+ stage0:{speed:165,notes:[57,60,64,69,64,60,57,64,55,59,62,67,62,59,55,62],bass:[45,45,43,43]},
+ stage1:{speed:140,notes:[57,57,60,64,67,64,60,64,55,55,58,62,65,62,58,62],bass:[45,45,43,43]},
+ stage2:{speed:115,notes:[57,64,69,64,60,67,72,67,55,62,67,62,52,59,64,68],bass:[45,48,43,40]},
+ pressure:{speed:100,notes:[45,57,46,58,45,57,48,60,43,55,44,56,43,55,47,59],bass:[33,34,31,35]},
+ sad:{speed:430,notes:[69,67,64,60,62,60,57,0,65,64,62,57,56,59,57,0],bass:[45,41,38,40]},
+ journey:{speed:300,notes:[60,64,67,69,67,64,62,65,69,72,69,65,64,67,72,0],bass:[48,50,53,48]},
+ victory:{speed:190,notes:[72,76,79,84,79,76,74,77,81,86,81,77,76,79,84,88],bass:[48,50,52,55]}
+};
+function setMusic(mode){
+ musicMode=mode;clearInterval(musicTimer);musicStep=0;
+ if(!soundOn||!tracks[mode])return;
+ const t=tracks[mode];
+ musicTimer=setInterval(()=>{
+  let i=musicStep++;
+  let n=t.notes[i%t.notes.length];
+  if(n)note(n,t.speed/1000*.85,.025,"square");
+  if(i%2===0)note(t.bass[Math.floor(i/4)%t.bass.length],t.speed/1000*1.6,.04,"triangle");
+  if(i%4===0)note((n||60)-12,.12,.013,"sine");
+ },t.speed);
+}
+function effect(kind){
+ if(kind==="good"){[72,76,79].forEach((n,i)=>note(n,.16,.055,"square",i*.065))}
+ if(kind==="bad"){[48,43].forEach((n,i)=>note(n,.22,.05,"sawtooth",i*.13))}
+ if(kind==="warn")note(81,.08,.035,"square");
+ if(kind==="click")note(65,.08,.03,"triangle");
+ if(kind==="pass"){[60,64,67,72].forEach((n,i)=>note(n,.35,.05,"square",i*.12))}
+ if(kind==="win"){
+  const melody=[60,60,60,67,64,67,72,76,79,84,79,84];
+  melody.forEach((n,i)=>{
+   note(n,i===11?1.2:.25,.065,"square",i*.17);
+   note(n-12,.3,.04,"triangle",i*.17);
+   note(n+7,.2,.018,"sine",i*.17);
+  });
+  [48,55,60,64,67,72].forEach(n=>note(n,1.5,.035,"triangle",2.05));
+ }
+ if(kind==="lose"){[60,59,55,52,48,45].forEach((n,i)=>note(n,.65,.04,"triangle",i*.36))}
+}
+
+function dropdown(key,items,label){
+ return `<label>${label}</label><div class="dropdown"><button type="button" onclick="openDrop('${key}')"><span>${esc(profile[key])}</span><span>⌄</span></button><div id="drop-${key}" class="options" hidden>${items.map((v,i)=>`<button onclick="selectDrop('${key}',${i})">${esc(v)}</button>`).join("")}</div></div>`;
+}
+const dropLists={
+ gender:["男性","女性","その他","回答しない"],
+ university:universities,degree:["学士","修士","博士"],
+ major:majors,activity:activities,industry:industries,firstIndustry:industries
+};
+function openDrop(key){
+ document.querySelectorAll(".options").forEach(e=>{if(e.id!=="drop-"+key)e.hidden=true});
+ const el=$("drop-"+key);el.hidden=!el.hidden;
+}
+function selectDrop(key,i){profile[key]=dropLists[key][i];setup()}
+function toggleAxis(i){
+ let a=axes[i];
+ if(profile.axes.includes(a))profile.axes=profile.axes.filter(x=>x!==a);
+ else if(profile.axes.length<3)profile.axes.push(a);
+ setup();
+}
+function numberField(key,label,min,max){
+ return `<label>${label}</label><input type="number" min="${min}" max="${max}" value="${profile[key]}" oninput="profile.${key}=Number(this.value)">`;
+}
+function setup(){
+ clearInterval(timer);clearInterval(gachaTimer);setMusic("menu");
+ app.innerHTML=`
+ <div class="center"><span class="pill">INTERVIEW SURVIVAL RPG</span>
+ <h1 class="gold" style="margin-top:15px">就活爆弾処理班</h1>
+ <p class="muted">内定か、お祈りか。<br>あなたの言葉が運命を決める。</p></div>
+ <div class="panel"><h2>基本情報</h2>
+ <label>氏名</label><input maxlength="30" placeholder="プレイヤー名" value="${esc(profile.name)}" oninput="profile.name=this.value">
+ ${dropdown("gender",dropLists.gender,"性別")}
+ ${dropdown("university",universities,"大学群")}
+ ${dropdown("degree",dropLists.degree,"学位")}
+ ${dropdown("major",majors,"専攻・学部")}
+ ${dropdown("activity",activities,"主なガクチカ")}
+ </div>
+ <div class="panel"><h2>能力設定</h2><small>0〜100で設定してください。</small>
+ ${statNames.map((s,i)=>`<label class="statline"><span>${s}</span><strong id="stat${i}">${profile.stats[i]}</strong></label><input type="range" min="0" max="100" value="${profile.stats[i]}" oninput="profile.stats[${i}]=Number(this.value);$('stat${i}').textContent=this.value">`).join("")}
+ </div>
+ <div class="panel"><h2>応募先</h2>
+ ${dropdown("industry",industries,"志望業界")}
+ <label>企業名</label><input maxlength="60" placeholder="株式会社〇〇" value="${esc(profile.company)}" oninput="profile.company=this.value">
+ ${numberField("salary","企業の平均年収（万円）",200,5000)}
+ <label>就活の軸（最大3つ）</label>
+ <div class="grid">${axes.map((a,i)=>`<button class="${profile.axes.includes(a)?"selected":""}" onclick="toggleAxis(${i})">${a}</button>`).join("")}</div>
+ </div>
+ <div class="panel"><h2>他社の選考状況</h2>
+ ${numberField("applications","応募企業数",1,999)}
+ ${numberField("ongoing","選考中の企業数",0,999)}
+ ${numberField("offers","内定獲得数",0,999)}
+ ${dropdown("firstIndustry",industries,"第一志望の業界")}
+ </div>
+ <button class="primary full" onclick="enter()">エントリーする</button>
+ <footer>本作品は架空の就活ゲームです。学歴・能力・年収・配属等の設定は実際の採用基準や企業情報とは無関係です。</footer>`;
+}
+function difficulty(s){return s<400?1:s<600?2:s<800?3:s<1000?4:s<1500?5:6}
+function makeRates(){
+ let list=[];
+ for(let a=30;a<=60;a+=5)for(let b=30;b<=60;b+=5){
+  let c=150-a-b;if(c>=30&&c<=60)list.push([a,b,c]);
+ }
+ return pick(list);
+}
+function invalidName(s){
+ let n=s.normalize("NFKC").toLowerCase().replace(/[\s・_\-]/g,"").replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+ return /(ちんぽ|ちんこ|まんこ|おまんこ|ちんちん|うんこ|うんち|おっぱい|せっくす|ふぁっく|fuck|dick|penis|pussy)/i.test(n);
+}
+function enter(){
+ if(!profile.name.trim()||!profile.company.trim()){alert("氏名と企業名を入力してください。");return}
+ if(!profile.axes.length){alert("就活の軸を1つ以上選んでください。");return}
+ if(!Number.isFinite(profile.salary)||profile.salary<200||profile.salary>5000){alert("平均年収は200〜5000万円で入力してください。");return}
+ for(let k of ["applications","ongoing","offers"])profile[k]=clamp(Math.floor(profile[k]||0),0,999);
+ if(profile.applications<1||profile.ongoing+profile.offers>profile.applications){alert("他社の選考状況を確認してください。");return}
+ game={
+  p:JSON.parse(JSON.stringify(profile)),stage:0,rates:makeRates(),
+  difficulty:difficulty(profile.salary),favorite:Math.random()<.01,
+  history:[],placement:null,placementRolling:false
+ };
+ let avg=profile.stats.reduce((a,b)=>a+b,0)/6;
+ if(invalidName(profile.name)||profile.stats.every(x=>x===100)||profile.stats.some(x=>x===0)||avg<=60){ending("es");return}
+ prepareStage();
+}
+
+const prepActions=[
+ [["提出済みESの復習",1,"es"],["自己分析",1,"self"],["企業研究",1,"company"],["OB・OG訪問",2,"ob"],["模擬面接",2,"mock"],["休息",1,"rest"]],
+ [["専門知識の復習",2,"skill"],["競合他社分析",1,"company"],["OB・OG訪問",2,"ob"],["前回面接の振り返り",1,"self"],["模擬面接",2,"mock"],["休息",1,"rest"]],
+ [["中期経営計画の分析",2,"company"],["経営理念の研究",1,"self"],["社員訪問",2,"ob"],["キャリアプラン整理",1,"skill"],["最終面接の練習",2,"mock"],["休息",1,"rest"]]
+];
+function prepareStage(){
+ game.energy=[5,4,3][game.stage];
+ game.prep=[];
+ game.stress=clamp(25-(game.p.stats[5]-70)*.45,0,65);
+ game.personality=pick(personalities);
+ game.pressure=Math.random()<.1;
+ game.score=0;game.strikes=0;game.index=0;game.logs=[];game.extensions=2;
+ game.face="normal";game.paused=false;game.locked=false;
+ setMusic("prep");renderPrep();
+}
+function renderPrep(){
+ app.innerHTML=`<span class="pill">ES通過 ／ ${stages[game.stage]}</span>
+ <h1 style="margin-top:12px">${stages[game.stage]}の準備</h1>
+ <div class="panel"><h3>${esc(game.p.company)}</h3>
+ <p>業界：${esc(game.p.industry)}<br>平均年収：${game.p.salary}万円<br>選考難易度：${"★".repeat(game.difficulty)}${"☆".repeat(6-game.difficulty)}</p>
+ <small>今回の通過率：${game.rates[game.stage]}%</small></div>
+ <div class="panel"><h2>行動力 ${game.energy}</h2>
+ ${prepActions[game.stage].map((a,i)=>`<button class="full ${game.prep.includes(a[2])?"selected":""}" onclick="prep(${i})" ${game.energy<a[1]||game.prep.includes(a[2])?"disabled":""}>${a[0]}<span style="float:right">−${a[1]}</span></button>`).join("")}
+ <p class="muted" style="margin-top:12px">準備によって回答のヒントが得られる場合があります。</p></div>
+ <button class="primary full" onclick="begin()">面接会場へ</button>
+ <button class="full danger" onclick="confirmWithdraw()">選考辞退</button>`;
+}
+function prep(i){
+ let a=prepActions[game.stage][i];
+ if(game.energy<a[1]||game.prep.includes(a[2]))return;
+ game.energy-=a[1];game.prep.push(a[2]);
+ if(a[2]==="rest")game.stress=Math.max(0,game.stress-18);
+ if(a[2]==="mock")game.stress=Math.max(0,game.stress-10);
+ effect("click");renderPrep();
+}
+
+/* 問題データ：回答、基本点、評価傾向、講評 */
+const A=(text,score,type,reason)=>({text,score,type,reason});
+const Q=(text,tag,stat,answers)=>({text,tag,stat,answers});
+function commonQuestions(){
+ let p=game.p;
+ return [
+ Q("自己紹介をお願いします。","es",2,[
+ A(`私は${p.major}を学び、${p.activity}に力を入れてきました。本日はよろしくお願いいたします。`,25,"組織","簡潔に背景を伝えている。"),
+ A(`${p.activity}を通じて課題解決力を培ってきました。よろしくお願いいたします。`,23,"成果","経験と強みが伝わる。"),
+ A("大学で学んだことを仕事に生かしたいと考えています。",19,"熱意","妥当だが情報が少ない。"),
+ A("まず私の幼少期から順番に説明します。",7,"人情","自己紹介として長くなりすぎる。"),
+ A("御社の平均年収に魅力を感じています。",1,"成果","質問に答えていない。")]),
+ Q("学生時代に最も力を入れたことは何ですか？","es",0,[
+ A(`${p.activity}で目標を設定し、課題を分解して改善を重ねました。`,26,"成果","取り組み方が具体的。"),
+ A(`${p.activity}です。周囲と協力しながら最後まで続けました。`,22,"組織","協働と継続性が伝わる。"),
+ A(`${p.activity}を頑張りました。`,18,"熱意","質問には答えているが具体性が不足。"),
+ A("特にありませんが、能力には自信があります。",8,"成果","根拠が不足している。"),
+ A("御社の事業について説明したいと思います。",0,"論理","質問と回答が一致していない。")]),
+ Q("あなたの強みを教えてください。","self",0,[
+ A("目標から逆算し、課題を整理して計画を実行できる点です。",25,"論理","行動につながる強み。"),
+ A("周囲と協力しながら粘り強く取り組めることです。",23,"組織","協働性が伝わる。"),
+ A("責任感が強いことです。",19,"慎重","妥当だが根拠がほしい。"),
+ A("他の学生より優秀なところです。",8,"成果","比較の根拠がない。"),
+ A("弱みは心配性なところです。",0,"人情","質問を取り違えている。")]),
+ Q("あなたの弱みは何ですか？","self",1,[
+ A("一人で抱え込みやすいため、早めに相談するよう改善しています。",26,"組織","弱みと改善行動が明確。"),
+ A("慎重になりすぎるため、判断期限を決めています。",25,"論理","具体的な対策がある。"),
+ A("責任感が強く、他人に任せず完遂してしまいます。",19,"慎重","弱みとして妥当。改善策があるとよい。"),
+ A("弱みは特にありません。",9,"成果","自己認識を確認できない。"),
+ A("御社の製品が好きなことです。",0,"熱意","質問に答えていない。")]),
+ Q("なぜ当社を志望したのですか？","company",1,[
+ A(`自身の経験を生かし、${p.industry}の事業を通じて顧客の課題解決に貢献したいからです。`,25,"論理","経験と事業を接続している。"),
+ A("事業内容と今後の成長性に魅力を感じたためです。",21,"熱意","妥当だが企業固有の理由が不足。"),
+ A("働く環境や待遇に魅力を感じました。",19,"慎重","率直な理由だが仕事内容との接続が弱い。"),
+ A("有名企業なので応募しました。",9,"成果","企業理解が不足。"),
+ A("本当は別業界にしか興味がありません。",0,"組織","志望との矛盾が大きい。")]),
+ Q("就職活動の軸を教えてください。","self",1,[
+ ...shuffle(axes).slice(0,0),
+ A(`${p.axes.join("と")}を重視しています。仕事内容と照らして判断しています。`,26,"論理","設定した軸と一貫している。"),
+ A(`${p.axes[0]}を重視しています。`,23,"慎重","軸が明確。"),
+ A("社会課題の解決に貢献できることです。",p.axes.includes("社会貢献")?23:19,"人情","妥当な軸。設定との一貫性も確認したい。"),
+ A("できるだけ有名な企業に入ることです。",13,"成果","仕事選びの理由が浅い。"),
+ A("特に考えていません。どこでも構いません。",5,"熱意","選択基準が不明。")]),
+ Q("他社の選考状況を教えてください。","self",2,[
+ A(`${p.firstIndustry}を中心に応募し、現在${p.ongoing}社の選考が進んでいます。内定は${p.offers}社です。`,25,"慎重","事実と一致する明確な回答。"),
+ A("複数の企業を比較しながら、自分に合う仕事を探しています。",21,"論理","妥当だが状況の詳細が不足。"),
+ A("御社の選考を大切に考えています。他社の選考も進めています。",20,"熱意","意欲は伝わるが具体性が弱い。"),
+ A(`すでに${p.offers+5}社から内定をいただいています。`,-10,"成果","登録情報との明白な矛盾。"),
+ A("これまで落ちた企業の悪い点を説明します。",2,"人情","質問から逸脱している。")]),
+ Q("失敗した経験と、そこから学んだことを教えてください。","self",1,[
+ A("計画が遅れた際、原因を分析し、優先順位と確認頻度を見直しました。",26,"論理","失敗から改善につなげている。"),
+ A("周囲に相談する重要性を学びました。",22,"人情","学びが明確。"),
+ A("失敗した経験はありますが、次は頑張ります。",17,"熱意","改善方法が抽象的。"),
+ A("失敗はすべて周囲の責任でした。",1,"組織","責任転嫁になっている。"),
+ A("成功した話だけ聞いてください。",3,"成果","質問を避けている。")]),
+ Q("チーム内で意見が対立したらどうしますか？","mock",2,[
+ A("共通目標を確認し、双方の根拠を整理して合意点を探します。",26,"論理","具体的で協働的。"),
+ A("相手の意見を聞いた上で、自分の考えを伝えます。",23,"人情","対話姿勢がある。"),
+ A("上司に相談します。",19,"組織","妥当だが主体的な対応が不足。"),
+ A("自分の意見を必ず通します。",4,"成果","協働性に懸念。"),
+ A("対立した相手とは仕事をしません。",-5,"慎重","業務上の問題解決を放棄。")]),
+ Q("希望しない部署に配属されたらどうしますか？","company",5,[
+ A("配属先で経験を積みながら、希望する仕事への道筋を相談します。",25,"組織","柔軟性とキャリア意識がある。"),
+ A("まず仕事内容を理解し、できることに取り組みます。",23,"熱意","前向きで現実的。"),
+ A("希望との違いについて人事に相談します。",20,"慎重","妥当な確認行動。"),
+ A("希望部署以外なら一切働きません。",5,"成果","柔軟性に懸念。"),
+ A("配属先の社員を説得して異動させます。",0,"論理","現実性が不足。")]),
+ Q("5年後、どのような社員になりたいですか？","skill",1,[
+ A("担当業務を自立して遂行し、周囲の課題解決にも貢献できる社員です。",25,"成果","成長像が具体的。"),
+ A("専門性を高め、チームから信頼される社員です。",23,"組織","妥当な目標。"),
+ A("仕事を通じて成長したいです。",18,"熱意","方向性は妥当だが抽象的。"),
+ A("できるだけ早く上司を追い抜きたいです。",12,"成果","意欲はあるが貢献像が不足。"),
+ A("仕事のことは考えたくありません。",0,"慎重","質問への回答を放棄。")]),
+ Q("当社があなたを採用するメリットは何ですか？","mock",0,[
+ A("課題を整理して改善する力を生かし、担当業務の成果に貢献できます。",26,"成果","強みと企業への貢献が明確。"),
+ A("学んできた知識と協働経験を生かせます。",23,"組織","妥当な貢献像。"),
+ A("入社後に積極的に学ぶ姿勢があります。",20,"熱意","意欲はあるが具体性が不足。"),
+ A("私を採用しないと後悔すると思います。",6,"成果","根拠が不足。"),
+ A("御社に入ると私の生活が安定します。",2,"慎重","企業側のメリットを答えていない。")]),
+ Q("当社は第一志望ですか？","company",2,[
+ A(p.firstIndustry===p.industry?"第一志望の業界であり、御社への志望度も非常に高いです。":"他業界も検討していますが、御社の仕事内容に強く魅力を感じています。",25,"慎重","設定と矛盾せず意欲を伝えている。"),
+ A("志望度は高く、仕事内容や条件を確認した上で判断したいです。",22,"論理","誠実で現実的。"),
+ A("現時点では比較検討中です。",19,"慎重","率直だが志望理由が不足。"),
+ A("内定をくれる企業ならどこでもいいです。",5,"熱意","志望度に懸念。"),
+ A("第一志望ですが、絶対に入社しません。",-10,"組織","明白な矛盾。")]),
+ Q("最後に何か質問はありますか？","ob",2,[
+ A("若手社員が成果を出すために期待される行動を教えてください。",26,"成果","入社後の活躍を意識している。"),
+ A("今後の事業展開と、配属先で求められる役割を伺いたいです。",25,"論理","事業理解を深める質問。"),
+ A("研修やキャリア形成について教えてください。",22,"慎重","妥当な質問。"),
+ A("本日の説明で理解できました。ありがとうございます。",19,"人情","質問なしでも礼儀正しい。"),
+ A("面接官の個人的な恋愛事情を教えてください。",-8,"組織","面接に無関係な私的質問。")])
+ ];
+}
+
+/* 業界別の論点 */
+const industryCases={
+"戦略コンサル":["経営課題","経営者が分析結果に納得しない","仮説とデータを整理し、経営判断の選択肢を示す","短期利益と長期戦略"],
+"総合コンサル":["業務改革","顧客企業の現場が改革に反対する","現場の課題を聞き、実行可能な改善策を設計する","改革速度と現場の負担"],
+"ITコンサル":["IT導入","顧客の要求とシステムの制約が衝突する","要件と制約を整理し、代替案を提示する","利便性とセキュリティ"],
+"シンクタンク":["政策提言","調査結果が依頼者の期待と異なる","データと限界を明示し、客観的に報告する","政策効果と公平性"],
+"総合商社":["事業投資","取引先同士の利益が対立する","各社の利害とリスクを整理し、持続可能な取引を設計する","収益性と事業リスク"],
+"専門商社":["商材提案","仕入先と顧客の価格要求が対立する","品質・価格・供給条件を整理し、双方が納得する条件を探す","価格と安定供給"],
+"外資系投資銀行":["資金調達","顧客が過大なリスクを取ろうとする","リスクと資金調達の選択肢を明示する","収益機会と顧客保護"],
+"銀行":["融資","顧客の希望額が返済能力を超える","返済可能性を確認し、適切な資金計画を提案する","融資収益と信用リスク"],
+"証券":["資産形成","顧客が理解していない高リスク商品を希望する","適合性を確認し、損失リスクを説明する","販売実績と顧客利益"],
+"保険":["保障設計","顧客の予算と必要保障額が合わない","必要保障を整理し、予算内の選択肢を提案する","保険料と保障範囲"],
+"資産運用":["運用戦略","短期成績が悪化する","運用方針とリスクを再確認し、根拠を説明する","短期成績と長期収益"],
+"製薬":["医薬品開発","有望な候補化合物に安全性の懸念が見つかる","安全性データを検証し、開発継続の条件を整理する","開発速度と患者安全"],
+"医療機器・診断薬":["診断・治療技術","医療現場の要求と測定精度が両立しない","使用環境と性能要求を整理し、検証を重ねる","使いやすさと測定精度"],
+"化学・素材":["素材開発","高性能な素材の量産コストが高い","性能要求と製造条件を分析し、代替工程を検討する","性能と量産コスト"],
+"食品":["商品開発","おいしさと製造原価が両立しない","顧客評価と原価を分析し、配合や工程を改善する","味と価格"],
+"化粧品":["製品開発","使用感は良いが安定性に課題がある","処方と保存条件を検証し、品質を確保する","使用感と安定性"],
+"自動車":["車両開発","性能向上によって製造コストが増える","安全性を確保しながら設計と原価を見直す","性能と価格"],
+"半導体":["半導体開発","性能向上と歩留まりが両立しない","不良要因を分析し、工程条件を最適化する","性能と歩留まり"],
+"電機・精密":["製品設計","顧客要求と部品の制約が衝突する","要求仕様を整理し、代替設計を検証する","精度と製造コスト"],
+"重工業":["大型設備開発","納期と品質検証が両立しない","安全性を優先し、工程と納期を再調整する","納期と品質"],
+"外資IT":["デジタル製品","新機能にプライバシー上の懸念がある","影響を評価し、安全な実装方法を検討する","成長速度とプライバシー"],
+"SIer":["システム構築","開発途中で顧客の要件が変わる","変更の影響を見積もり、納期と費用を再調整する","開発速度と品質"],
+"Web・ゲーム":["サービス開発","収益化施策にユーザーが反発する","利用者の声とデータを分析し、施策を見直す","収益性とユーザー体験"],
+"通信":["通信サービス","通信障害が発生する","影響範囲を確認し、復旧と利用者への説明を進める","設備投資と料金"],
+"総合デベロッパー":["都市開発","地域住民が開発計画に反対する","住民の懸念を聞き、計画と事業性を再検討する","開発利益と地域の利益"],
+"広告":["広告企画","広告主の要求が消費者の信頼を損なう","表現の影響を検討し、代替企画を提案する","広告効果と社会的責任"],
+"テレビ・出版":["コンテンツ制作","注目度の高い企画に事実確認の問題がある","裏付けを確認し、正確な表現に修正する","話題性と正確性"],
+"航空":["航空サービス","運航遅延で顧客から苦情が出る","安全を優先し、正確な情報と代替手段を案内する","定時性と安全性"],
+"鉄道":["輸送サービス","設備不具合で運行に支障が出る","安全確認と復旧、利用者への案内を進める","輸送効率と安全性"],
+"海運":["国際物流","輸送ルートに大きな混乱が発生する","代替航路と費用を比較し、関係者と調整する","輸送費と安定性"],
+"電力・ガス":["エネルギー供給","需要増加で供給余力が低下する","需要予測と供給計画を見直し、安定供給を確保する","供給安定性とコスト"],
+"人材":["採用支援","企業と求職者の希望が一致しない","双方の希望を確認し、適切な選択肢を提案する","成約率と長期的な適合性"],
+"公務員":["行政サービス","住民の要望と予算制約が衝突する","公平性と必要性を検討し、判断根拠を説明する","行政効率と公平性"],
+"小売":["店舗運営","売上向上施策で顧客満足度が低下する","販売データと顧客の声を分析し、施策を改善する","売上と顧客満足度"]
+};
+function industryQuestions(){
+ let p=game.p,c=industryCases[p.industry]||industryCases["製薬"];
+ return [
+ Q(`${p.industry}業界で、どのような価値を生み出したいですか？`,"company",1,[
+ A(`${c[0]}を通じて顧客の課題を解決し、持続的な事業成長に貢献したいです。`,26,"論理","業界と顧客価値を結び付けている。"),
+ A(`${c[0]}に関する専門性を高め、より良いサービスを提供したいです。`,24,"熱意","業務への理解がある。"),
+ A("社会に貢献できる仕事をしたいです。",19,"人情","妥当だが業界固有の理由が弱い。"),
+ A("業界については入社後に初めて調べます。",7,"慎重","準備不足。"),
+ A("この業界の仕事には興味がありません。",-8,"組織","志望と矛盾している。")]),
+ Q(`${c[1]}場合、どう対応しますか？`,"skill",1,[
+ A(`${c[2]}。`,27,"論理","課題に即した具体的な対応。"),
+ A("関係者に相談し、現状と選択肢を整理します。",23,"組織","協働的で妥当。"),
+ A("まず状況を確認し、慎重に対応します。",19,"慎重","方向性は妥当だが具体性が不足。"),
+ A("問題が表面化するまで放置します。",0,"成果","問題への対応を放棄。"),
+ A("自分の担当ではないので関係ありません。",-3,"組織","当事者意識に懸念。")]),
+ Q(`${c[3]}の両立が難しい場合、どう判断しますか？`,"skill",1,[
+ A("制約と評価指標を整理し、守るべき条件を明確にして判断します。",26,"論理","判断基準が明確。"),
+ A("関係者と相談し、長期的な影響を検討します。",23,"組織","妥当な判断方法。"),
+ A("その時点で最も重要な要素を優先します。",19,"成果","判断根拠の説明が必要。"),
+ A("どちらも考えず、直感で決めます。",6,"熱意","判断の根拠が不足。"),
+ A("問題があることを隠します。",-12,"慎重","信頼と倫理に重大な懸念。")]),
+ Q(`競合他社ではなく、当社を選ぶ理由は何ですか？`,"company",1,[
+ A(`${c[0]}に関する事業の方向性と、自分が培った経験との接点を重視しています。`,25,"論理","企業と経験の接続がある。"),
+ A("事業内容や社員の働き方に魅力を感じています。",22,"人情","妥当だが具体的な比較がほしい。"),
+ A("自分の就活の軸に合っていると考えています。",20,"慎重","軸との接続はある。"),
+ A("競合他社を調べたことがありません。",9,"熱意","比較検討が不足。"),
+ A("競合他社の方が圧倒的に魅力的です。",1,"成果","志望度に大きな懸念。")]),
+ Q(`${p.major}で学んだことを${p.industry}の仕事にどう生かしますか？`,"skill",0,[
+ A("専門知識だけでなく、課題を分析し、根拠に基づいて改善する力を生かします。",26,"論理","経験を業務へ転用できている。"),
+ A("学んだ知識を土台に、必要な業界知識を身に付けます。",23,"熱意","学習姿勢が明確。"),
+ A("大学で培った経験を生かしたいです。",19,"人情","妥当だが抽象的。"),
+ A("専攻と業界が違うので何も生かせません。",7,"慎重","応用可能性を検討していない。"),
+ A("学歴があれば仕事内容は関係ありません。",-2,"成果","質問の意図から逸脱。")])
+ ];
+}
+function pressureQuestions(){
+ return [
+ Q("その程度の経験なら、他の学生にもありますよね？","mock",5,[
+ A("経験そのものより、課題に対してどう工夫し改善したかに強みがあります。",26,"論理","冷静に差別化している。"),
+ A("おっしゃる通りです。その上で、自分が果たした役割を説明します。",25,"慎重","指摘を受け止めている。"),
+ A("他の方も経験していると思いますが、私も努力してきました。",19,"人情","妥当だが差別化が弱い。"),
+ A("他の学生より私の方が優秀です。",6,"成果","根拠のない比較。"),
+ A("そんなことを言う面接官は最低です。",-12,"組織","感情的な反発。")]),
+ Q("正直、あなたを採用するメリットが分かりません。","mock",5,[
+ A("私の経験のうち、業務に直接生かせる点を具体的に説明します。",26,"論理","指摘に対して具体的に応じている。"),
+ A("不足している点を伺い、補足させていただけますか。",24,"慎重","対話による確認。"),
+ A("入社後に努力して成果を出したいです。",19,"熱意","前向きだが根拠が弱い。"),
+ A("自分でも採用する価値はないと思います。",5,"人情","過度な自己否定。"),
+ A("見る目がないと思います。",-12,"成果","相手への攻撃。")]),
+ Q("それは当社でなくても実現できますよね？","company",5,[
+ A("他社でも可能な部分はありますが、御社の事業との接点を重視しています。",26,"論理","指摘を認めた上で志望理由を説明。"),
+ A("御社の仕事内容と自分の経験の相性に魅力を感じています。",23,"熱意","志望理由を補足している。"),
+ A("確かに他社でも可能だと思います。",18,"慎重","率直だが志望理由の補足が必要。"),
+ A("絶対に御社でしかできません。理由はありません。",7,"成果","根拠のない断定。"),
+ A("では他社に行きます。",-5,"組織","対話を放棄している。")]),
+ Q(game.p.offers===0?"なぜまだ他社から内定をもらえていないのですか？":"他社の内定があるのに、なぜ当社を受けるのですか？","self",5,[
+ A("選考結果を振り返りながら、自分の経験と仕事内容の適合性を重視しています。",25,"論理","状況を冷静に説明している。"),
+ A("他社の結果にかかわらず、御社の仕事に魅力を感じています。",23,"熱意","志望理由に戻している。"),
+ A("選考には相性もあると考えています。",19,"慎重","妥当だが自身の改善点も示したい。"),
+ A("他社の面接官が全員悪いからです。",1,"人情","責任転嫁。"),
+ A("その質問には腹が立つので答えません。",-7,"組織","対話を拒絶している。")])
+ ];
+}
+function hardQuestions(){
+ return [
+ Q("会社の利益と顧客の利益が両立できない場合、どちらを優先しますか？","none",1,[
+ A("会社の持続的な利益を優先します。",20,"成果","事業継続を重視する考え方。"),
+ A("顧客の利益を優先します。",20,"人情","顧客価値を重視する考え方。"),
+ A("長期的な信頼関係を判断基準にします。",21,"慎重","長期的な関係を重視。"),
+ A("会社の方針に従って判断します。",19,"組織","組織方針を重視。"),
+ A("双方の損失を最小化する方法を探します。",21,"論理","調整を重視する考え方。")]),
+ Q("能力は高いが協調性の低い社員と、能力は普通だが協調性の高い社員。どちらを採用しますか？","none",1,[
+ A("成果を出せる能力の高い社員です。",20,"成果","個人の成果を重視。"),
+ A("協調性の高い社員です。",20,"組織","チーム全体を重視。"),
+ A("本人の成長可能性で判断します。",20,"熱意","将来性を重視。"),
+ A("担当業務の特性によって判断します。",21,"論理","役割との適合性を重視。"),
+ A("周囲への長期的な影響を考えて判断します。",20,"慎重","長期的なリスクを重視。")]),
+ Q("努力して結果が出ない人と、努力せず結果を出す人。どちらを評価しますか？","none",1,[
+ A("結果を出した人です。",20,"成果","成果を重視。"),
+ A("努力を続けた人です。",20,"熱意","過程を重視。"),
+ A("成果の再現性で判断します。",21,"論理","継続的な成果を重視。"),
+ A("チームへの貢献度で判断します。",20,"組織","組織への影響を重視。"),
+ A("本人が置かれた環境も考慮します。",20,"人情","背景事情を重視。")]),
+ Q("仕事の質を維持すると納期に間に合いません。何を優先しますか？","none",1,[
+ A("必要な品質を維持します。",21,"慎重","品質を重視。"),
+ A("納期を守れる範囲に業務を絞ります。",20,"成果","納期と成果を重視。"),
+ A("優先順位を整理して納期を再交渉します。",21,"論理","調整と分析を重視。"),
+ A("チームの判断を尊重します。",19,"組織","合意形成を重視。"),
+ A("顧客に事情を説明して希望を確認します。",20,"人情","顧客との対話を重視。")]),
+ Q("安定した事業と、失敗する可能性が高い革新的な事業。どちらに人材を投入しますか？","none",1,[
+ A("安定した事業です。",20,"慎重","安定性を重視。"),
+ A("革新的な事業です。",20,"熱意","挑戦を重視。"),
+ A("期待収益とリスクを比較します。",21,"論理","定量的な判断を重視。"),
+ A("会社全体の戦略に従います。",20,"組織","全体最適を重視。"),
+ A("短期的に成果が出る方を選びます。",20,"成果","短期成果を重視。")])
+ ].map(q=>({...q,hard:true}));
+}
+
+function begin(){
+ let common=shuffle(commonQuestions()),industry=shuffle(industryQuestions());
+ let counts=[[4,1],[2,3],[3,2]][game.stage];
+ game.questions=shuffle([...common.slice(0,counts[0]),...industry.slice(0,counts[1])]);
+ if(game.pressure){
+  let pq=shuffle(pressureQuestions());
+  game.questions[1]=pq[0];game.questions[3]=pq[1];
+ }
+ game.hardPool=shuffle(hardQuestions());
+ game.rivals=Array.from({length:19},(_,i)=>{
+  let mean=87+game.difficulty*4+game.stage*3;
+  let noise=(Math.random()+Math.random()+Math.random()-1.5)*31;
+  return {id:i,score:clamp(Math.round(mean+noise),35,145)};
+ });
+ setMusic(game.pressure?"pressure":"stage"+game.stage);
+ nextQuestion();
+}
+function projectedCutoff(){
+ let scores=game.rivals.map(r=>r.score).sort((a,b)=>b-a);
+ return scores[Math.round(game.rates[game.stage]/5)-1];
+}
+function hardProbability(){
+ if(game.index<2)return 0;
+ let projection=game.score/game.index*5;
+ let diff=projection-projectedCutoff();
+ return diff<-5?0:diff<5?.2:diff<15?.5:.8;
+}
+function evaluate(a,q){
+ let score=a.score;
+ if(q.hard){
+  score+=a.type===game.personality?8:-5;
+  if(a.type!==game.personality&&Math.random()<.25)score-=7;
+ }else{
+  if(a.score>=16){
+   score+=clamp(Math.round((game.p.stats[q.stat]-70)/15),-4,2);
+   score+=a.type===game.personality?3:0;
+   score-=Math.round(game.stress/35);
+  }else if(a.type===game.personality)score+=1;
+ }
+ return clamp(score,-15,30);
+}
+function nextQuestion(){
+ clearInterval(timer);
+ if(game.index>=5){finishStage(false);return}
+ let q=game.questions[game.index];
+ if(game.hardPool.length&&Math.random()<hardProbability())q=game.hardPool.pop();
+ game.current=q;
+ game.options=shuffle(q.answers.map(a=>({...a,points:evaluate(a,q)})));
+ game.hint=-1;
+ if(!q.hard&&(game.prep.includes(q.tag)||game.prep.includes("mock"))&&Math.random()<.2){
+  let max=Math.max(...game.options.map(a=>a.points));
+  game.hint=game.options.findIndex(a=>a.points===max);
+ }
+ game.time=20;game.extensionPenalty=0;game.locked=false;game.paused=false;
+ renderInterview();
+ timer=setInterval(()=>{
+  if(game.paused||game.locked)return;
+  game.time--;
+  updateTimer();
+  if(game.time<=5&&game.time>0)effect("warn");
+  if(game.time<=0)respond(-1);
+ },1000);
+}
+function portrait(face,stage){
+ let hair=stage===2?"#a5a9b0":"#34343b";
+ let angry=face==="angry",smile=face==="smile",doubt=face==="doubt";
+ return `<svg class="face" viewBox="0 0 140 150" xmlns="http://www.w3.org/2000/svg">
+ <rect width="140" height="150" rx="12" fill="${angry?"#482a35":"#24364d"}"/>
+ <path d="M10 150V120Q15 97 70 93Q125 97 130 120V150" fill="#222d3e"/>
+ <path d="M50 96L70 145L90 96" fill="#e9edf5"/>
+ <path d="M65 105H75L79 130L70 145L61 130Z" fill="${stage===2?"#856a38":"#4d719f"}"/>
+ <rect x="57" y="83" width="26" height="22" rx="8" fill="#d2a68e"/>
+ <ellipse cx="70" cy="58" rx="34" ry="42" fill="#dfb299"/>
+ <path d="M36 53Q22 7 70 9Q116 6 104 53L93 29L49 31Z" fill="${hair}"/>
+ <path d="${angry?"M43 44L62 53 M78 53L97 44":doubt?"M43 48L61 43 M79 47L97 49":"M44 46L61 45 M79 45L96 46"}" stroke="#493a36" stroke-width="3.5" fill="none"/>
+ ${smile?'<path d="M45 60Q53 53 61 60 M79 60Q87 53 95 60" stroke="#392d2b" stroke-width="3" fill="none"/>':'<ellipse cx="53" cy="60" rx="3.4" ry="4" fill="#332d2d"/><ellipse cx="87" cy="60" rx="3.4" ry="4" fill="#332d2d"/>'}
+ <path d="M70 60L66 72H73" fill="none" stroke="#b5816e" stroke-width="2"/>
+ <path d="${smile?"M56 80Q70 94 84 80":angry?"M57 86Q70 74 83 86":doubt?"M59 82L81 78":"M58 82Q70 85 82 82"}" fill="none" stroke="#834b47" stroke-width="3"/>
+ ${stage>0?'<path d="M39 52H64V69H39Z M76 52H101V69H76Z M64 58H76" fill="none" stroke="#414650" stroke-width="2"/>':""}
+ </svg>`;
+}
+function renderInterview(){
+ let role=["人事担当者","現場責任者","役員"][game.stage];
+ let face=game.favorite?"smile":game.pressure?"angry":game.face;
+ app.innerHTML=`
+ <div class="row"><span class="pill">${stages[game.stage]}</span><span style="text-align:right" class="muted">第${game.index+1}問 / 5</span></div>
+ <div class="progress"><i style="width:${game.index/5*100}%"></i></div>
+ <div class="center" id="portrait">${portrait(face,game.stage)}<small>${role}</small></div>
+ <div class="row"><div class="timer" id="timer">${game.time}秒</div><button onclick="extend()" id="extend" ${game.extensions<=0?"disabled":""}>延長 +10秒<br><small>残り${game.extensions}回 ／ −5pt</small></button></div>
+ <div class="speech" id="question">${esc(game.current.text)}</div>
+ <div id="choices">${game.options.map((a,i)=>`<button class="choice ${game.hint===i?"glow":""}" onclick="respond(${i})">${i+1}. ${esc(a.text)}</button>`).join("")}</div>
+ <button class="full danger" onclick="confirmWithdraw()">選考辞退</button>`;
+ updateTimer();
+}
+function updateTimer(){
+ let e=$("timer");if(!e)return;
+ e.textContent=game.time+"秒";e.className="timer"+(game.time<=5?" red":"");
+}
+function extend(){
+ if(game.locked||game.paused||game.extensions<=0)return;
+ game.extensions--;game.time+=10;game.extensionPenalty+=5;
+ effect("click");renderInterview();
+}
+function respond(i){
+ if(game.locked||game.paused)return;
+ game.locked=true;clearInterval(timer);
+ let a=i<0?null:game.options[i];
+ let points=a?clamp(a.points-game.extensionPenalty,-20,30):0;
+ game.score+=points;
+ if(points<=10&&!game.favorite)game.strikes++;
+ game.stress=clamp(game.stress+(points<=10?12:points>=23?-4:2)+(game.pressure?4:0),0,100);
+ game.logs.push({
+  question:game.current.text,answer:a?a.text:"時間切れ",
+  points,reason:a?a.reason:"制限時間内に回答できなかった。",
+  options:game.options.map(x=>({...x})),penalty:game.extensionPenalty,
+  hard:!!game.current.hard
+ });
+ game.face=points>=23?"smile":points<=10?"angry":points<17?"doubt":"normal";
+ if(game.favorite)game.face="smile";
+ else if(game.pressure)game.face="angry";
+ if($("portrait"))$("portrait").innerHTML=portrait(game.face,game.stage);
+ if($("choices"))$("choices").querySelectorAll("button").forEach((b,j)=>{
+  b.disabled=true;b.classList.remove("glow");
+  if(j===i)b.style.borderColor="#a7b8d4";
+ });
+ if($("extend"))$("extend").disabled=true;
+ if(points<=10&&!game.favorite){effect("bad");app.classList.add("shake");setTimeout(()=>app.classList.remove("shake"),400)}
+ else if(points>=23||game.favorite)effect("good");
+ let currentGame=game;
+ setTimeout(()=>{
+  if(game!==currentGame||game.ended||game.paused)return;
+  if(game.strikes>=3&&!game.favorite){finishStage(true);return}
+  game.index++;nextQuestion();
+ },850);
+}
+function tieProbability(){
+ let u=game.p.university;
+ if(u==="東京一科")return 1;
+ if(["旧帝大","早慶"].includes(u))return .8;
+ if(["筑波・横国・神戸","金岡千広"].includes(u))return .5;
+ return .1;
+}
+function finishStage(forced){
+ clearInterval(timer);
+ let slots=Math.round(game.rates[game.stage]/5);
+ let higher=game.rivals.filter(r=>r.score>game.score).length;
+ let equal=game.rivals.filter(r=>r.score===game.score).length;
+ let rank=higher+1,tie=false;
+ let pass=!forced&&game.score>=55&&higher<slots;
+ if(pass&&equal>0&&higher+equal>=slots){
+  tie=true;pass=Math.random()<tieProbability();
+ }
+ if(game.favorite){pass=true;forced=false}
+ let result={stage:game.stage,score:game.score,rank,slots,pass,forced,tie,
+  logs:[...game.logs],strikes:game.strikes,cutoff:projectedCutoff(),pressure:game.pressure};
+ game.history.push(result);
+ if(!pass){ending("fail");return}
+ if(game.stage===2){ending("win");return}
+ setMusic("menu");effect("pass");
+ app.innerHTML=`<div class="panel center fade">
+ <span class="pill">MISSION CLEAR</span>
+ <h1 class="green" style="margin-top:16px">${stages[game.stage]}通過！</h1>
+ <p>次の選考へ進むことができます。</p>
+ <div class="score">${game.score} <small>pt</small></div>
+ <p>${rank}位 / 20名　通過枠 ${slots}名</p>
+ </div>${review(result)}
+ <button class="primary full" onclick="advance()">次の面接へ</button>
+ <button class="danger full" onclick="confirmWithdraw()">選考辞退</button>`;
+}
+function advance(){game.stage++;prepareStage()}
+function review(r){
+ if(!r)return "";
+ return `<div class="panel"><h2>${stages[r.stage]}の評価</h2>
+ <div class="grid"><div>合計点<br><strong>${r.score}pt</strong></div><div>平均点<br><strong>${r.logs.length?(r.score/r.logs.length).toFixed(1):"—"}pt</strong></div>
+ <div>順位<br><strong>${r.rank} / 20</strong></div><div>通過枠<br><strong>${r.slots}名</strong></div></div>
+ <p style="margin-top:12px" class="muted">低評価回答：${r.strikes}回${r.tie?" ／ 同点境界での判定あり":""}${r.pressure?" ／ 圧迫面接":""}</p>
+ ${r.forced?'<p class="red">低評価回答が3回に達したため、面接が終了しました。</p>':""}
+ ${r.logs.map((l,i)=>`<details><summary>第${i+1}問　<span class="${l.points<=10?"red":l.points>=23?"green":""}">${l.points}pt</span></summary>
+ <p style="margin-top:10px"><strong>${esc(l.question)}</strong></p>
+ <p>回答：${esc(l.answer)}</p>
+ <p class="muted">${esc(l.reason)}${l.penalty?` 延長による減点：${l.penalty}pt。`:""}</p>
+ ${l.hard?'<p class="gold">価値観型難問：面接官の評価傾向によって点数が変動します。</p>':""}
+ <h3>選択肢別の評価</h3>
+ ${l.options.map(a=>`<p class="muted"><strong class="${a.points<=10?"red":"green"}">${a.points}pt</strong>　${esc(a.text)}<br><small>${esc(a.reason)}</small></p>`).join("")}</details>`).join("")}</div>`;
+}
+function confirmWithdraw(){
+ if(!game||game.ended||game.locked&&$("choices"))return;
+ game.paused=true;
+ let modal=document.createElement("div");
+ modal.className="overlay";modal.id="withdrawModal";
+ modal.innerHTML=`<div class="panel"><h2>選考を辞退しますか？</h2><p>この企業の選考を終了します。不採用としては扱われません。</p><button class="danger full" onclick="withdrawNow()">選考を辞退する</button><button class="full" onclick="cancelWithdraw()">選考を続ける</button></div>`;
+ document.body.appendChild(modal);
+}
+function cancelWithdraw(){
+ $("withdrawModal")?.remove();game.paused=false;
+}
+function withdrawNow(){
+ $("withdrawModal")?.remove();clearInterval(timer);
+ ending("withdraw");
+}
+function particles(){
+ return Array.from({length:75},(_,i)=>`<i class="particle" style="left:${rand(100)}%;width:${4+rand(7)}px;height:${7+rand(10)}px;background:${pick(["#ffd775","#ffffff","#8de8b5","#ff9fae","#8ebfff"])};animation-duration:${2+Math.random()*4}s;animation-delay:${-Math.random()*5}s"></i>`).join("");
+}
+function rain(){
+ return Array.from({length:45},()=>`<i class="rain" style="left:${rand(100)}%;animation-duration:${.8+Math.random()*1.4}s;animation-delay:${-Math.random()*3}s"></i>`).join("");
+}
+function ending(type){
+ clearInterval(timer);clearInterval(gachaTimer);
+ game.ended=true;game.endType=type;
+ if(type==="win"){
+  setMusic("silence");effect("win");
+  let g=game;
+  setTimeout(()=>{if(game===g&&game.endType==="win")setMusic("victory")},3000);
+  app.innerHTML=`<div class="ending victory">${particles()}
+  <div class="trophy">🏆</div>
+  <h1>内定獲得!!</h1>
+  <p class="gold">MISSION COMPLETE</p>
+  <h2>${esc(game.p.company)}</h2>
+  <p>${esc(game.p.name)} 様<br>内定おめでとうございます。</p>
+  <p>平均年収 ${game.p.salary}万円</p>
+  <p>最終面接 ${game.history.at(-1).rank}位 / 20名</p>
+  ${game.favorite?'<div class="panel gold">SECRET ENDING<br>人事のお気に入り<br><small>1%の特殊ルートを解放しました。</small></div>':""}
+  <button class="primary full" onclick="showGacha()">初任地を確認する</button></div>
+  ${game.history.map(review).join("")}`;
+ }else if(type==="withdraw"){
+  setMusic("journey");
+  let partial=game.logs?.length&&game.history.at(-1)?.stage!==game.stage?{
+   stage:game.stage,score:game.score,rank:"—",slots:Math.round(game.rates[game.stage]/5),logs:game.logs,strikes:game.strikes,pressure:game.pressure
+  }:null;
+  app.innerHTML=`<div class="ending withdraw fade">
+  <div style="font-size:70px">🚪</div><h1>選考辞退</h1><p class="muted">WITHDRAWAL</p>
+  <p>企業を選ぶ権利は、あなたにもあります。</p>
+  <p>自分に合う企業は、きっと他にもある。</p>
+  <button class="primary full" onclick="retry()">別の企業に挑戦する</button></div>
+  ${game.history.map(review).join("")}${partial?review(partial):""}`;
+ }else{
+  setMusic("silence");effect("lose");
+  let g=game;setTimeout(()=>{if(game===g&&["fail","es"].includes(game.endType))setMusic("sad")},2500);
+  app.innerHTML=`<div class="ending defeat">${rain()}
+  <div class="fade"><div style="font-size:65px">✉️</div>
+  <h1 style="color:#aeb8c9">不採用</h1>
+  <p class="muted">GAME OVER</p>
+  <div class="panel" style="text-align:left;background:#17202e">
+  <small>件名：選考結果のご連絡</small>
+  <p id="rejection" style="white-space:pre-wrap;min-height:160px;margin-top:12px"></p></div>
+  <p class="muted">${type==="es"?"書類選考終了":stages[game.stage]+"終了"}</p>
+  <button class="full" onclick="retry()">もう一度挑戦する</button></div></div>
+  ${game.history.map(review).join("")}`;
+  typeText("rejection",`${game.p.name} 様\n\nこの度は弊社の選考にご参加いただき、誠にありがとうございました。\n慎重に検討いたしました結果、誠に残念ながら今回はご期待に沿えない結果となりました。\n今後のご活躍を心よりお祈り申し上げます。`,18);
+ }
+}
+function typeText(id,text,speed){
+ let i=0;
+ function step(){let e=$(id);if(!e)return;e.textContent=text.slice(0,++i);if(i<text.length)setTimeout(step,speed)}
+ step();
+}
+function retry(){
+ clearInterval(timer);clearInterval(gachaTimer);game=null;setup();
+}
+function showGacha(){
+ if(game.endType!=="win"||game.placementRolling)return;
+ setMusic("journey");
+ if(game.placement!==null){renderPlacement();return}
+ app.innerHTML=`<div class="panel center">
+ <span class="pill">FINAL EVENT</span>
+ <h1 class="gold" style="margin-top:16px">配属ガチャ</h1>
+ <p>内定獲得。しかし、最後の試練が残っていた。</p>
+ <p class="muted">全国47都道府県 ＋ 海外</p>
+ <div class="gacha" id="gacha">？？？？</div>
+ <p>配属先は人事のみぞ知る。</p>
+ <button id="drawButton" class="primary full" onclick="drawPlacement()">配属先を確認する</button>
+ <small>※引き直しはできません。</small></div>`;
+}
+function drawPlacement(){
+ if(game.placement!==null||game.placementRolling)return;
+ game.placementRolling=true;$("drawButton").disabled=true;
+ game.placement=rand(locations.length);
+ let count=0;
+ gachaTimer=setInterval(()=>{
+  count++;
+  if(!$("gacha")){clearInterval(gachaTimer);return}
+  $("gacha").textContent=locations[rand(locations.length)][0];
+  note(48+count%12,.07,.035,"triangle");
+  if(count>=28){
+   clearInterval(gachaTimer);game.placementRolling=false;
+   effect("pass");renderPlacement();
+  }
+ },90);
+}
+function renderPlacement(){
+ let loc=locations[game.placement];
+ app.innerHTML=`<div class="ending victory">${particles()}
+ <span class="pill">配属先決定</span>
+ <div style="font-size:60px;margin-top:20px">${game.placement===47?"✈️":"📍"}</div>
+ <p>あなたの初任地は……</p>
+ <h1>${loc[0]}</h1>
+ <h3>${loc[1]}</h3>
+ <div class="panel">
+ <p>${esc(game.p.name)}さん、長い就職活動、本当にお疲れさまでした。</p>
+ <p>どんな土地でも、新しい出会いと経験があなたを待っています。</p>
+ <p>これから始まる社会人生活を、あなたらしく歩んでください。応援しています！</p></div>
+ ${game.p.axes.includes("勤務地")?'<p class="gold">勤務地を重視していたあなた。最後の決断は自分自身で。</p>':""}
+ <button class="primary full" onclick="finalDecision(true)">内定承諾</button>
+ <button class="danger full" onclick="finalDecision(false)">内定辞退</button>
+ <footer>配属先はゲーム独自のランダム抽選です。実在企業の拠点とは無関係です。</footer></div>`;
+}
+function finalDecision(accept){
+ if(game.decision!==undefined)return;
+ if(!confirm(accept?"内定を承諾しますか？":"内定を辞退しますか？"))return;
+ game.decision=accept;
+ setMusic(accept?"victory":"journey");
+ if(accept)effect("win");
+ app.innerHTML=`<div class="ending ${accept?"victory":"withdraw"}">${accept?particles():""}
+ <div style="font-size:72px">${accept?"🌸":"🧳"}</div>
+ <h1>${accept?"就活終了！":"新たな挑戦へ"}</h1>
+ <p>${accept?"CONGRATULATIONS":"YOUR JOURNEY CONTINUES"}</p>
+ <div class="panel"><h2>${esc(game.p.name)} 様</h2>
+ <p>企業：${esc(game.p.company)}<br>業界：${esc(game.p.industry)}<br>初任地：${locations[game.placement][0]}<br>結果：${accept?"内定承諾":"内定辞退"}</p></div>
+ <p>${accept?"あなたの新しい人生が、ここから始まります。":"内定を得ることだけが就活の目的ではありません。納得できる道を選びましょう。"}</p>
+ <button class="primary full" onclick="retry()">タイトルへ戻る</button></div>
+ ${game.history.map(review).join("")}`;
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden&&audio)audio.suspend();
+ else if(soundOn&&audio)audio.resume();
+});
+setup();
+</script>
+</body>
+</html>
