@@ -1,2 +1,2 @@
-# job-servive-game
+# job-survive-game
 就活サバイバー
